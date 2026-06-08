@@ -160,6 +160,7 @@ function submitVoiceMessage(passedMessage = null) {
     }
 
     prompt.value = "";
+    voicePromptFromRecognition = false;
     sendMessageBtn.classList.remove("show-send-btn");
 }
 
@@ -181,6 +182,7 @@ prompt.addEventListener("input", (evt) => { // Bắt sự kiện nhập phím
         sendMessageBtn.classList.remove("show-send-btn");
     else
         sendMessageBtn.classList.add("show-send-btn");
+    voicePromptFromRecognition = false;
 });
 
 prompt.addEventListener("paste", function (e) {
@@ -367,12 +369,15 @@ const voiceBtn = document.getElementById("voice-btn");
 const voiceIcon = document.getElementById("voice-icon");
 const voiceText = document.getElementById("voice-text");
 let voiceAutoSubmitting = false;
+let voicePromptFromRecognition = false;
+let voiceManualStop = false;
 
 if (voiceBtn && voiceRecognition.isSupported) {
     voiceBtn.addEventListener("click", (e) => {
         e.preventDefault();
         
         if (voiceRecognition.isListening) {
+            voiceManualStop = true;
             // Stop recording manually if user clicks again
             const transcript = voiceRecognition.stop();
             console.log('[voice] clicked to stop - stop() returned:', transcript);
@@ -381,8 +386,14 @@ if (voiceBtn && voiceRecognition.isSupported) {
             if (transcript) {
                 console.log('[voice] applying transcript from stop():', transcript);
                 prompt.value = transcript;
+                voicePromptFromRecognition = true;
             }
         } else {
+            if (voicePromptFromRecognition) {
+                prompt.value = '';
+                voicePromptFromRecognition = false;
+            }
+            voiceManualStop = false;
             // Start recording
             voiceRecognition.start();
             updateVoiceBtnUI(true);
@@ -404,6 +415,7 @@ if (voiceBtn && voiceRecognition.isSupported) {
         } else {
             prompt.value = result.final || result.interim;
         }
+        voicePromptFromRecognition = !!prompt.value;
         
         if (prompt.value) {
             sendMessageBtn.classList.add("show-send-btn");
