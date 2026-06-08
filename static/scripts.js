@@ -144,17 +144,9 @@ function submitVoiceMessage(passedMessage = null) {
     console.log('[voice] submitVoiceMessage called. message=', message, 'passedMessage=', passedMessage);
     if (!message) return;
 
-    let userAttachment = filesChoosen[0];
-    appendMessageBox(message, "user", userAttachment);
-    closeFileChoosen();
+    appendMessageBox(message, "user");
     try {
-        if (userAttachment) {
-            if (userAttachment.startsWith("data:"))
-                userAttachment = userAttachment.split(",")[1];
-            sendMessageReq(message, userAttachment);
-        } else {
-            sendMessageReq(message);
-        }
+        sendMessageReq(message);
     } catch (err) {
         console.error('[voice] sendMessageReq failed', err);
     }
@@ -310,59 +302,6 @@ function sendMessageReq(userMessage, userAttachment) {
         });
 }
 
-
-const mime_file_allow = [
-    "application/pdf",
-    "image/*",
-    "application/x-javascript",
-    "text/javascript",
-    "video/mp4",
-    "application/x-python",
-    "text/x-python",
-    "text/css",
-    "text/csv",
-    "text/html",
-    "text/plain",
-    "text/md"
-]
-const filesChoosen = []
-function fileChooser() {
-    const inputFile = document.createElement("input");
-    inputFile.type = "file"
-    inputFile.accept = mime_file_allow.toString();
-    inputFile.click();
-    inputFile.onchange = (e) => {
-        const file_choosen = e.target.files[0];
-        const fileReader = new FileReader();
-        fileReader.onload = (readerEvt) => {
-            const fileBase64 = readerEvt.target.result;
-            const userFileWriter = document.querySelector(".userAttchment>span");
-            if (!file_choosen.type.startsWith("image")) { // nếu có kiểu là image
-                const mimeType = file_choosen.type;
-                const fileType = mimeType.slice(mimeType.indexOf("/") + 1);
-                userFileWriter.style.backgroundImage = `url(/static/images/icons/${fileType}-file-icon.png)`;
-            } else { // kiểu file
-                userFileWriter.style.backgroundImage = `url(${fileBase64})`;
-            }
-            filesChoosen.pop(); // tạm thời cho xóa r thay ảnh khác
-            filesChoosen.push(fileBase64); //add
-            userFileWriter.getElementsByTagName("button").item(0)
-                .onclick = (e) => closeFileChoosen(e.target)
-            userFileWriter.parentElement.classList.remove("d-none");
-        }
-        fileReader.readAsDataURL(file_choosen, 'UTF-8');
-    };
-}
-
-function closeFileChoosen(element = null) {
-    filesChoosen.length = 0 // clear cái mảng file
-    if (element) {
-        element.parentElement.style.backgroundImage = ""
-        document.querySelector(".userAttchment").classList.add('d-none');
-    } else {
-        closeFileChoosen(document.querySelector(".userAttchment>span>button"));
-    }
-}
 
 // ==================== VOICE RECOGNITION ====================
 const voiceBtn = document.getElementById("voice-btn");

@@ -26,14 +26,6 @@
 
 <form id="form" class="fixed-bottom mx-auto px-1 pb-1" style="background-color: var(--bs-body-bg);">
     <div class="bd-input-compose align-items-center p-1 container-sm">
-        <div class="userAttchment mx-2 d-none" id="user-attchment">
-            <span class="position-relative"
-                style='background: url("https://placehold.co/600x200.png") 50% center / cover;'>
-                <button id="close-attchment" class="btn position-absolute border-0 end-0 p-0">
-                    <i class="bi bi-x-circle-fill"></i>
-                </button>
-            </span>
-        </div>
         <div class="d-flex">
             <textarea class="form-control border-0 position-relative"
                 style="resize: none; background-color: transparent;" id="prompt-text" autofocus
@@ -62,12 +54,12 @@
                     <span id="voice-response-status" class="text-body-secondary ms-2">Bật</span>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-lg-end bg-body-secondary">
-                    <li><button class="dropdown-item" type="button" id="file-choosen" onclick="fileChooser()">Chọn
-                            tệp</button></li>
-                    <li><button class="dropdown-item" type="button" id="voice-btn" title="Nhấp để bắt đầu ghi âm">
-                            <i class="bi bi-mic" id="voice-icon"></i>
-                            <span id="voice-text">Ghi âm</span>
-                        </button></li>
+                    <li>
+                        <button class="dropdown-item d-flex justify-content-center" type="button" id="voice-btn" title="Nhấp để bắt đầu ghi âm" aria-label="Ghi âm">
+                            <i class="bi bi-mic-fill fs-5" id="voice-icon"></i>
+                            <span id="voice-text" class="visually-hidden">Ghi âm</span>
+                        </button>
+                    </li>
                 </ul>
             </div>
         </div>
