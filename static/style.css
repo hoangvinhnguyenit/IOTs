@@ -1,145 +1,101 @@
 @import url('https://cdn.jsdelivr.net/npm/bootstrap@5.3.6/dist/css/bootstrap.min.css');
 @import url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css");
-@import url('https://getbootstrap.com/docs/5.3/assets/css/docs.css');
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap');
 @import url('./highlight.code.css');
 
-:root {
-    --bs-body-bg: #ffffff;
-    --bs-font-sans-serif: 'Roboto', sans-serif;
+:root, [data-bs-theme="light"] {
+    --bs-body-bg: #f3f6f8;
+    --bs-body-color: #14263a;
+    --bs-font-sans-serif: 'Be Vietnam Pro', system-ui, sans-serif;
+    --panel: #ffffff;
+    --line: #d5dfe7;
+    --muted: #5b6e80;
+    --accent: #0a6e78;
+    --accent-soft: #e0f1f2;
+    --on: #f2a516;
+    --grid: rgba(20, 38, 58, .045);
 }
 
 [data-bs-theme="dark"] {
-    --bs-body-bg: #1b1c1d;
-    --bs-body-color: #f8f9fa;
+    --bs-body-bg: #0c141d;
+    --bs-body-color: #e4edf4;
+    --panel: #132030;
+    --line: #25374a;
+    --muted: #93a8ba;
+    --accent: #3fc1c9;
+    --accent-soft: #11323a;
+    --on: #ffb938;
+    --grid: rgba(228, 237, 244, .04);
 }
+
+body {
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 28px 28px;
+}
+
+.mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+.muted { color: var(--muted); }
+
+.topbar { background: var(--panel); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: .75rem; text-decoration: none; color: inherit; }
+.brand i { font-size: 1.4rem; color: var(--accent); border: 1.5px solid var(--accent); border-radius: 10px; padding: .2rem .55rem; }
+.brand strong { display: block; line-height: 1.2; }
+.brand small { color: var(--muted); font-size: .72rem; }
+.tabs { display: flex; flex-wrap: wrap; gap: .25rem; }
+.tabs a { padding: .45rem .8rem; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 500; font-size: .92rem; }
+.tabs a:hover { color: var(--accent); }
+.tabs a.active { background: var(--accent-soft); color: var(--accent); }
+
+.page-head { margin: 1.25rem 0 1rem; }
+.page-head h1 { font-size: 1.35rem; font-weight: 700; margin: 0; color: var(--bs-body-color); }
+.page-head p { color: var(--muted); margin: .25rem 0 0; font-size: .9rem; }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.15rem; }
+.panel-title { font-size: .85rem; font-weight: 600; color: var(--muted); margin-bottom: .75rem; }
+
+.readout .value { font-size: 2.2rem; font-weight: 700; line-height: 1.1; }
+.readout .unit { font-size: 1rem; color: var(--muted); margin-left: .25rem; }
+
+.device-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .75rem; }
+.device { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 1rem; text-align: left; color: inherit; transition: border-color .2s, box-shadow .2s; }
+.device i { font-size: 1.6rem; color: var(--muted); }
+.device .name { display: block; font-weight: 600; margin-top: .5rem; }
+.device .state { font-size: .8rem; color: var(--muted); }
+.device:not(:disabled):hover { border-color: var(--accent); }
+.device.is-on { border-color: var(--on); box-shadow: inset 0 3px 0 var(--on); }
+.device.is-on i { color: var(--on); }
+.device:disabled { opacity: .6; cursor: not-allowed; }
+
+.btn-accent { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-accent:hover { color: #fff; filter: brightness(1.1); background: var(--accent); border-color: var(--accent); }
+[data-bs-theme="dark"] .btn-accent { color: #06232a; }
+
+.matrix { --bs-table-bg: transparent; margin: 0; font-size: .9rem; }
+.matrix th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+.matrix td { vertical-align: middle; }
+.matrix .center { text-align: center; }
+.matrix .form-check-input { width: 1.2em; height: 1.2em; }
+
+.chat-panel { max-width: 60rem; margin: 0 auto; padding-bottom: 9rem; }
+#chat-box { min-height: 40vh; }
+#chat-box:empty::before { content: "Chưa có hội thoại. Hãy nhập câu lệnh hoặc chọn một gợi ý ở trên."; color: var(--muted); font-size: .9rem; }
+#voice-response-toggle { white-space: nowrap; }
+.suggest { border: 1px solid var(--line); background: var(--panel); color: inherit; border-radius: 999px; padding: .35rem .8rem; font-size: .85rem; }
+.suggest:hover { border-color: var(--accent); color: var(--accent); }
+#form { background: var(--bs-body-bg); }
+
+.login-box { max-width: 24rem; margin: 3rem auto; }
+
+html { overflow-y: scroll; }
 
 @keyframes slideUp {
-    from {
-        opacity: 0;
-        transform: translateY(20vh);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
+    from { opacity: 0; transform: translateY(20vh); }
+    to { opacity: 1; transform: translateY(0); }
 }
 
-html {
-    overflow-y: scroll;
-}
-
-html::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-}
-
-::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-html::-webkit-scrollbar-thumb {
-    background-color: var(--bs-secondary-color);
-    border-radius: 5px;
-    border: 2px solid transparent;
-    background-clip: content-box;
-}
-
-
-.nav-item>.active {
-    background-color: orangered;
-    border-radius: 10px;
-    color: white !important;
-    font-size: 15px;
-}
-
-.checkbox-wrapper-5 .check {
-    --size: 30px;
-    position: relative;
-    background: linear-gradient(90deg, rgba(207, 53, 26, 1) 0%, rgba(201, 135, 72, 1) 47%, rgba(255, 211, 147, 0.7791491596638656) 100%);
-    line-height: 0;
-    font-size: var(--size);
-}
-
-.checkbox-wrapper-5 .check input[type="checkbox"],
-.checkbox-wrapper-5 .check label,
-.checkbox-wrapper-5 .check label::before,
-.checkbox-wrapper-5 .check label::after,
-.checkbox-wrapper-5 .check {
-    appearance: none;
-    display: inline-block;
-    border-radius: var(--size);
-    border: 0;
-    transition: .35s ease-in-out;
-    box-sizing: border-box;
-    cursor: pointer;
-}
-
-.checkbox-wrapper-5 .check label {
-    width: calc(2.2 * var(--size));
-    height: var(--size);
-    background: #d7d7d7;
-    overflow: hidden;
-}
-
-.checkbox-wrapper-5 .check input[type="checkbox"] {
-    position: absolute;
-    z-index: 1;
-    width: calc(.8 * var(--size));
-    height: calc(.8 * var(--size));
-    top: calc(.1 * var(--size));
-    left: calc(.1 * var(--size));
-    background: linear-gradient(45deg, #dedede, #ffffff);
-    box-shadow: 0 6px 7px rgba(0, 0, 0, 0.3);
-    outline: none;
-    margin: 0;
-}
-
-.checkbox-wrapper-5 .check input[type="checkbox"]:checked {
-    left: calc(1.3 * var(--size));
-}
-
-.checkbox-wrapper-5 .check input[type="checkbox"]:checked+label {
-    background: transparent;
-}
-
-.checkbox-wrapper-5 .check label::before,
-.checkbox-wrapper-5 .check label::after {
-    position: absolute;
-    /* overflow: hidden; */
-    left: calc(.25 * var(--size));
-    top: calc(.3 * var(--size));
-    height: var(--size);
-    letter-spacing: calc(-0.04 * var(--size));
-    color: black;
-    z-index: 2;
-    border-radius: 0;
-    transform-origin: 0 0 calc(-0.5 * var(--size));
-    backface-visibility: hidden;
-}
-
-.check>.bi-moon-stars-fill::before {
-    font-size: calc(.4 * var(--size)) !important;
-}
-
-.check>.bi-brightness-high-fill::before {
-    font-size: calc(.5 * var(--size)) !important;
-}
-
-.checkbox-wrapper-5 .check input[type="checkbox"]:checked+label::before,
-.checkbox-wrapper-5 .check input[type="checkbox"]:checked+label::after {
-    left: calc(1.48 * var(--size));
-    top: calc(.45 * var(--size));
-    line-height: calc(.1 * var(--size));
-    transform: rotateY(360deg);
-}
-
-.checkbox-wrapper-5 .check input[type="checkbox"]:checked+label::after {
-    height: calc(.16 * var(--size));
-    top: calc(.5 * var(--size));
-    left: calc(1.45 * var(--size));
-    font-size: calc(.6 * var(--size));
-    line-height: 0;
+@media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
 }
 
 textarea#prompt-text::-webkit-scrollbar {
@@ -155,12 +111,8 @@ textarea:focus {
     box-shadow: none !important;
 }
 
-.card {
-    font-size: 1em;
-    font-family: Arial, Helvetica, sans-serif;
-}
-
 .bd-input-compose {
+    background: var(--panel);
     border: 1px solid var(--bs-border-color-translucent);
     border-radius: 16px;
     box-shadow: var(--bs-body-bg) 0px -30px 100px -20px, var(--bs-body-bg) 0px -30px 60px -30px;

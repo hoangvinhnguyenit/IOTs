@@ -1,0 +1,85 @@
+import hmac
+import os
+import re
+import secrets
+from functools import wraps
+
+from flask import abort, g, jsonify, redirect, request, session, url_for
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from ..devices import DEVICE_IDS
+
+ROLES = {"admin": "Quản trị viên", "member": "Thành viên"}
+USERNAME_RE = re.compile(r"^[a-z0-9_.-]{3,32}$")
+MIN_PASSWORD = 8
+
+
+def new_user(username, password, role="member", devices=()):
+    return {
+        "username": username,
+        "password_hash": generate_password_hash(password, method="pbkdf2:sha256"),
+        "role": role if role in ROLES else "member",
+        "devices": [d for d in DEVICE_IDS if d in devices],
+        "active": True,
+    }
+
+
+def verify_password(user, password):
+    return bool(user) and check_password_hash(user["password_hash"], password)
+
+
+def bootstrap_admin(store):
+    """Tạo tài khoản quản trị đầu tiên từ biến môi trường (chỉ khi chưa có ai)."""
+    password = os.getenv("ADMIN_PASSWORD", "")
+    if len(password) < MIN_PASSWORD or store.all():
+        return
+    username = os.getenv("ADMIN_USERNAME", "admin").strip().lower()
+    store.put(new_user(username, password, "admin"))
+
+
+def allowed_devices(user):
+    if not user or not user.get("active"):
+        return []
+    if user["role"] == "admin":
+        return list(DEVICE_IDS)
+    return [d for d in DEVICE_IDS if d in user.get("devices", [])]
+
+
+def session_stamp(user):
+    # Đổi mật khẩu thì phiên đăng nhập cũ hết hiệu lực.
+    return user["password_hash"][-16:]
+
+
+def csrf_token():
+    if "csrf" not in session:
+        session["csrf"] = secrets.token_hex(16)
+    return session["csrf"]
+
+
+def check_csrf():
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return
+    sent = request.headers.get("X-CSRF-Token") or request.form.get("csrf_token", "")
+    if not hmac.compare_digest(sent.encode(), session.get("csrf", "").encode()) or not sent:
+        abort(400, "Phiên làm việc không hợp lệ, hãy tải lại trang.")
+
+
+def login_required(view):
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if g.user is None:
+            if request.method == "GET" and not request.headers.get("X-Requested-With"):
+                return redirect(url_for("login"))
+            return jsonify({"message": "Bạn cần đăng nhập."}), 401
+        return view(*args, **kwargs)
+    return wrapper
+
+
+def admin_required(view):
+    @wraps(view)
+    @login_required
+    def wrapper(*args, **kwargs):
+        if g.user["role"] != "admin":
+            abort(403, "Chỉ quản trị viên được truy cập trang này.")
+        return view(*args, **kwargs)
+    return wrapper

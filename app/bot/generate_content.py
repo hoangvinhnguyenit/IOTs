@@ -1,12 +1,12 @@
-import base64, os, logging
+import json
 import openai
 from .declaration_funcs import get_func_declaration_tool
-from .function_handler import *
+from .function_handler import callback_func
 from setup import OPENAI_API_KEY
 
 
 #retries = len(GEMINI_KEYS)-1
-def generate_Content(prompt:str, attchment=None) -> dict:
+def generate_Content(prompt:str, attchment=None, allowed=()) -> dict:
     client = openai.OpenAI(api_key=OPENAI_API_KEY)
     model = "gpt-4o-mini"  # Use GPT-4o-mini for multimodal support
 
@@ -57,9 +57,9 @@ Bắt đầu từ bây giờ, hãy là một trợ lý AI toàn diện và thôn
         if message.tool_calls:
             for tool_call in message.tool_calls:
                 function_name = tool_call.function.name
-                function_args = eval(tool_call.function.arguments)  # Assuming JSON string
                 try:
-                    func_response = callback_func(function_name, function_args)
+                    function_args = json.loads(tool_call.function.arguments or "{}")
+                    func_response = callback_func(function_name, function_args, allowed)
                     if func_response["content"]:
                         model_response["message"] = func_response.get("content", "Tôi là ChatBot")
                     if func_response["image"]:
@@ -75,7 +75,3 @@ Bắt đầu từ bây giờ, hãy là một trợ lý AI toàn diện và thôn
         
     return model_response
 
-
-if __name__ == "__main__":
-    # generate_Content("Xin chào")
-    generate_Content("Hãy gửi mail đến \"hoangvinhnguyenit@gmail.com\" với Tiêu đề là \"ABC\". Nội dung bạn hãy viết như sau: Hello xin chào bạn")

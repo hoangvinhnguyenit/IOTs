@@ -1,186 +1,118 @@
 {% extends "layout.html" %}
-
-{% block title %}Thao tác{% endblock %}
-
-{% block nav_items %}
-<li class="nav-item">
-    <a class="nav-link p-2" href="/">Hộp chat</a>
-</li>
-<li class="nav-item">
-    <a class="nav-link p-2 active" href="/introduction">Bảng điều khiển</a>
-</li>
-{% endblock %}
+{% block title %}Bảng điều khiển{% endblock %}
 
 {% block content %}
-
-<div class="container">
-    <div class="p-1 border-bottom">
-        <div class="row gx-1">
-            <div class="col-6">
-                <div class="border rounded-3 p-2">
-                    <div class="fs-6 text-secondary">Nhiệt độ</div>
-                    <div class="fs-4 fw-bold" id="esp-temp">-- °C</div>
-                </div>
-            </div>
-            <div class="col-6">
-                <div class="border rounded-3 p-2">
-                    <div class="fs-6 text-secondary">Độ ẩm</div>
-                    <div class="fs-4 fw-bold" id="esp-hum">-- %</div>
-                </div>
-            </div>
-        </div>
-        <div class="text-muted small" id="esp-status">Đang tải dữ liệu...</div>
-    </div>
+<div class="page-head">
+    <h1>Bảng điều khiển</h1>
+    <p>Giám sát môi trường và điều khiển thiết bị theo quyền của bạn.</p>
 </div>
 
-<div class="container">
-    <div class="row justify-content-center">
-        <div class="col-md-6">
-            <div class="card">
-                <div class="card-body text-center">
-                    <h5 class="card-title">Điều khiển đèn</h5>
-                    <br>
-                    <button id="led1-btn" class="btn btn-danger m-2" onclick="toggleLed(1)">
-                        Đèn 1
-                    </button>
-
-                    <button id="led2-btn" class="btn btn-danger m-2" onclick="toggleLed(2)">
-                        Đèn 2
-                    </button>
-
-                    <button id="led3-btn" class="btn btn-danger m-2" onclick="toggleLed(3)">
-                        Đèn 3
-                    </button>
-
-                    <button id="led4-btn" class="btn btn-danger m-2" onclick="toggleLed(4)">
-                        Đèn 4
-                    </button>
-                    <br>
-                    <button class="btn btn-success m-2" onclick="controlAll('on')">Mở tất cả đèn</button>
-                    <button class="btn btn-danger m-2" onclick="controlAll('off')">Tắt tất cả đèn</button>
-                </div>
-            </div>
+<div class="row g-3 mb-3">
+    <div class="col-sm-4">
+        <div class="panel readout h-100">
+            <div class="panel-title"><i class="bi bi-thermometer-half"></i> Nhiệt độ</div>
+            <span class="value mono" id="esp-temp">--</span><span class="unit">°C</span>
+        </div>
+    </div>
+    <div class="col-sm-4">
+        <div class="panel readout h-100">
+            <div class="panel-title"><i class="bi bi-droplet"></i> Độ ẩm</div>
+            <span class="value mono" id="esp-hum">--</span><span class="unit">%</span>
+        </div>
+    </div>
+    <div class="col-sm-4">
+        <div class="panel readout h-100">
+            <div class="panel-title"><i class="bi bi-lightning-charge"></i> Đèn đang bật</div>
+            <span class="value mono" id="on-count">--</span><span class="unit">/ {{ devices|length }}</span>
         </div>
     </div>
 </div>
+<div class="small muted mb-3" id="esp-status" role="status">Đang tải dữ liệu...</div>
 
+<div class="panel">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="panel-title m-0">Thiết bị</div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-sm btn-accent" data-all="on" {{ 'disabled' if not allowed }}>Bật các đèn được phép</button>
+            <button class="btn btn-sm btn-outline-secondary" data-all="off" {{ 'disabled' if not allowed }}>Tắt các đèn được phép</button>
+        </div>
+    </div>
+    <div class="device-grid">
+        {% for d in devices %}
+        <button type="button" class="device" data-led="{{ d.id }}" aria-pressed="false" {{ 'disabled' if d.id not in allowed }}>
+            <i class="bi {{ d.icon }}"></i>
+            <span class="name">{{ d.name }}</span>
+            <span class="state">Chưa rõ</span>
+            {% if d.id not in allowed %}<span class="state d-block"><i class="bi bi-lock-fill" style="font-size:inherit"></i> Không có quyền</span>{% endif %}
+        </button>
+        {% endfor %}
+    </div>
+    <div class="small text-danger mt-2" id="device-error" role="alert"></div>
+</div>
+{% endblock %}
 
-
+{% block scripts %}
 <script>
-    function updateStatus() {
+    const byId = id => document.getElementById(id);
 
-        fetch('/get_status')
-            .then(response => response.json())
-            .then(data => {
-
-                const led1Btn = document.getElementById('led1-btn');
-                const led2Btn = document.getElementById('led2-btn');
-                const led3Btn = document.getElementById('led3-btn');
-                const led4Btn = document.getElementById('led4-btn');
-
-                // ===== LED1 =====
-                if (data.led1 === "ON") {
-                    led1Btn.classList.remove('btn-danger');
-                    led1Btn.classList.add('btn-success');
-                    led1Btn.innerHTML = '🟢 Đèn 1';
-                } else {
-                    led1Btn.classList.remove('btn-success');
-                    led1Btn.classList.add('btn-danger');
-                    led1Btn.innerHTML = '🔴 Đèn 1';
-                }
-
-                // ===== LED2 =====
-                if (data.led2 === "ON") {
-                    led2Btn.classList.remove('btn-danger');
-                    led2Btn.classList.add('btn-success');
-                    led2Btn.innerHTML = '🟢 Đèn 2';
-                } else {
-                    led2Btn.classList.remove('btn-success');
-                    led2Btn.classList.add('btn-danger');
-                    led2Btn.innerHTML = '🔴 Đèn 2';
-                }
-
-                // ===== LED3 =====
-                if (data.led3 === "ON") {
-                    led3Btn.classList.remove('btn-danger');
-                    led3Btn.classList.add('btn-success');
-                    led3Btn.innerHTML = '🟢 Đèn 3';
-                } else {
-                    led3Btn.classList.remove('btn-success');
-                    led3Btn.classList.add('btn-danger');
-                    led3Btn.innerHTML = '🔴 Đèn 3';
-                }
-
-                // ===== LED4 =====
-                if (data.led4 === "ON") {
-                    led4Btn.classList.remove('btn-danger');
-                    led4Btn.classList.add('btn-success');
-                    led4Btn.innerHTML = '🟢 Đèn 4';
-                } else {
-                    led4Btn.classList.remove('btn-success');
-                    led4Btn.classList.add('btn-danger');
-                    led4Btn.innerHTML = '🔴 Đèn 4';
-                }
-            })
-            .catch(error => {
-                console.error(error);
+    async function updateStatus() {
+        try {
+            const data = await (await apiFetch('/get_status')).json();
+            let on = 0, known = 0;
+            document.querySelectorAll('.device').forEach(btn => {
+                const value = data['led' + btn.dataset.led];
+                const isOn = value === 'ON';
+                if (value === 'ON' || value === 'OFF') known++;
+                if (isOn) on++;
+                btn.classList.toggle('is-on', isOn);
+                btn.setAttribute('aria-pressed', isOn);
+                btn.querySelector('i').className = 'bi ' + (isOn ? 'bi-lightbulb-fill' : 'bi-lightbulb');
+                btn.querySelector('.state').textContent = isOn ? 'Đang bật' : value === 'OFF' ? 'Đang tắt' : 'Chưa rõ';
             });
-    }
-
-    function toggleLed(led) {
-        const btnId = `led${led}-btn`;
-        const btn = document.getElementById(btnId);
-        
-        // Optimistic UI update - thay đổi ngay lập tức
-        const isCurrentlyOn = btn.classList.contains('btn-success');
-        if (isCurrentlyOn) {
-            btn.classList.remove('btn-success');
-            btn.classList.add('btn-danger');
-            btn.innerHTML = '🔴 Đèn ' + led;
-        } else {
-            btn.classList.remove('btn-danger');
-            btn.classList.add('btn-success');
-            btn.innerHTML = '🟢 Đèn ' + led;
+            byId('on-count').textContent = known ? on : '--';
+        } catch (error) {
+            console.error(error);
         }
-
-        // Gửi request lên server (không cần chờ)
-        fetch(`/toggle_led${led}`, {
-            method: 'POST'
-        })
-            .then(response => response.json())
-            .then(() => {
-                updateStatus();
-                
-            })
-            .catch(error => {
-                console.error(error);
-                updateStatus();
-                
-            });
     }
 
-    function controlAll(action) {
-        fetch(`/control_all?action=${action}`, {
-            method: 'POST'
-        })
-            .then(response => response.json())
-            .then(() => {
-                updateStatus();
-                
-            })
-            .catch(error => {
-                console.error(error);
-                updateStatus();
-                
-            });
+    async function refreshSensor() {
+        try {
+            const res = await apiFetch('/esp_sensor');
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            byId('esp-temp').textContent = data.temperature ?? '--';
+            byId('esp-hum').textContent = data.humidity ?? '--';
+            byId('esp-status').textContent = data.temperature != null
+                ? `🟢 ESP32 trực tuyến · cập nhật ${new Date().toLocaleString('vi-VN')}`
+                : '🟡 Không đọc được dữ liệu cảm biến';
+        } catch (error) {
+            byId('esp-status').textContent = '🔴 ESP32 ngoại tuyến';
+            console.error(error);
+        }
     }
 
-    
+    async function send(url, button) {
+        byId('device-error').textContent = '';
+        button.disabled = true;
+        try {
+            const res = await apiFetch(url, { method: 'POST' });
+            if (!res.ok) byId('device-error').textContent = (await res.json()).message;
+        } catch (error) {
+            byId('device-error').textContent = 'Không gửi được lệnh.';
+        } finally {
+            button.disabled = false;
+            updateStatus();
+        }
+    }
 
-    // Load status on page load
-    window.onload = function() {
-        updateStatus();
-        
-    };
+    document.querySelectorAll('.device').forEach(btn =>
+        btn.addEventListener('click', () => send(`/toggle_led${btn.dataset.led}`, btn)));
+    document.querySelectorAll('[data-all]').forEach(btn =>
+        btn.addEventListener('click', () => send(`/control_all?action=${btn.dataset.all}`, btn)));
+
+    updateStatus();
+    refreshSensor();
+    setInterval(updateStatus, 10000);
+    setInterval(refreshSensor, 30000);
 </script>
 {% endblock %}

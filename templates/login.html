@@ -1,0 +1,20 @@
+{% extends "layout.html" %}
+{% block title %}Đăng nhập{% endblock %}
+{% block content %}
+<div class="login-box panel">
+    <h1 class="h4 fw-bold">Đăng nhập</h1>
+    <p class="muted small">Hệ thống nhà thông minh tích hợp trợ lý AI</p>
+    {% if error %}<div class="alert alert-danger py-2">{{ error }}</div>{% endif %}
+    {% if no_users %}
+    <div class="alert alert-warning small">Chưa có tài khoản. Đặt biến môi trường <code>ADMIN_PASSWORD</code> (ít nhất 8 ký tự) rồi khởi động lại.</div>
+    {% endif %}
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="form-label" for="username">Tên đăng nhập</label>
+        <input class="form-control mb-3" id="username" name="username" autocomplete="username" required autofocus>
+        <label class="form-label" for="password">Mật khẩu</label>
+        <input class="form-control mb-3" id="password" name="password" type="password" autocomplete="current-password" required>
+        <button class="btn btn-accent w-100">Đăng nhập</button>
+    </form>
+</div>
+{% endblock %}

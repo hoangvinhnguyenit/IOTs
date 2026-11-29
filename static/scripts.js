@@ -1,23 +1,3 @@
-const checkElement = document.getElementById("check-5");
-document.getElementById("check-5").addEventListener("change", () => {
-    let theme = (checkElement.checked) ? "light" : "dark";
-    document.querySelector("[data-bs-theme]").setAttribute("data-bs-theme", theme);
-    localStorage.setItem('theme', theme)
-});
-
-document.addEventListener("DOMContentLoaded", () => {
-    const currentTheme = localStorage.getItem('theme');
-    if (currentTheme) {
-        document.querySelector("[data-bs-theme]")
-            .setAttribute('data-bs-theme', currentTheme);
-        if (currentTheme == "dark") checkElement.checked = false;
-        else checkElement.checked = true;
-    } else {
-        document.querySelector("[data-bs-theme]")
-            .setAttribute('data-bs-theme', "light");
-    }
-});
-
 const prompt = document.getElementById("prompt-text");
 const voiceResponseToggle = document.getElementById("voice-response-toggle");
 const voiceResponseStatus = document.getElementById("voice-response-status");
@@ -78,7 +58,7 @@ async function speakText(text) {
 
 async function speakTextFallback(text) {
     try {
-        const response = await fetch('/tts', {
+        const response = await apiFetch('/tts', {
             method: 'POST',
             headers: {
                 'Accept': 'application/json',
@@ -214,13 +194,18 @@ function appendMessageBox(message, objectName = "user", imageBase64 = null) {
             });
             divBox.appendChild(spanImgElement);
         }
-        divBox.innerHTML += `<p class="p-3 text-tertiary" id="user-message">
-            <span>${message}</span></p>`;
+        const p = document.createElement("p");
+        p.className = "p-3";
+        p.id = "user-message";
+        const span = document.createElement("span");
+        span.textContent = message;
+        p.appendChild(span);
+        divBox.appendChild(p);
     }
     else {
         // trường hợp là model
         divBox.id = "bot-message";
-        divBox.innerHTML = marked.parse(message);
+        divBox.innerHTML = DOMPurify.sanitize(marked.parse(message));
         if (divBox.querySelector("p>img")) {
             const imgEle = divBox.querySelector("p>img");
             imgEle.id = "bot-attchment";
@@ -278,28 +263,31 @@ function botWriteText(textToWrite) {
 }
 
 function sendMessageReq(userMessage, userAttachment) {
-    fetch("/bot", {
+    apiFetch("/bot", {
         method: "POST",
         headers: {
             'Accept': 'application/json',
             'Content-Type': 'application/json'
         },
         body: JSON.stringify({ message: userMessage, attchment: userAttachment })
-    }).then(res => { if (res.ok) return res.json() })
-        .then(data => {
-            if (data.model) {
-                let model_message = data.model.message;
-                if (data.model.image)
-                    model_message += "\n\n" + `![](${data.model.image})`;
+    }).then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+    }).then(data => {
+        if (!data.model) return;
+        let model_message = data.model.message;
+        if (data.model.image)
+            model_message += "\n\n" + `![](${data.model.image})`;
 
-                botWriteText(model_message);
-                const textToSpeak = (data.model.message || model_message)
-                    .replace(/!\[[^\]]*\]\([^\)]*\)/g, '')
-                    .trim();
-                speakText(textToSpeak);
-                window.scrollTo(0, document.body.scrollHeight);
-            }
-        });
+        botWriteText(model_message);
+        speakText((data.model.message || model_message)
+            .replace(/!\[[^\]]*\]\([^\)]*\)/g, '')
+            .trim());
+        window.scrollTo(0, document.body.scrollHeight);
+    }).catch(err => {
+        console.error(err);
+        botWriteText("Không gửi được yêu cầu. Hãy tải lại trang và thử lại.");
+    });
 }
 
 
@@ -441,3 +429,8 @@ if (voiceBtn && voiceRecognition.isSupported) {
     voiceBtn.title = 'Web Speech API không được hỗ trợ trên trình duyệt này';
     voiceText.textContent = 'Không hỗ trợ';
 }
+
+// Câu lệnh gợi ý
+document.querySelectorAll("[data-suggest]").forEach(btn => {
+    btn.addEventListener("click", () => submitVoiceMessage(btn.dataset.suggest));
+});

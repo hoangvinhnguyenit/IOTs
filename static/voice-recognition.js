@@ -19,7 +19,7 @@ class VoiceRecognition {
         // Configure recognition
         this.recognition.continuous = false;
         this.recognition.interimResults = true;
-        this.recognition.language = 'vi-VN'; // Vietnamese language
+        this.recognition.lang = 'vi-VN'; // Vietnamese language
         
         this.setupEventListeners();
     }
@@ -89,9 +89,9 @@ class VoiceRecognition {
     setLanguage(lang) {
         // Only allow setting Vietnamese language; otherwise keep default vi-VN
         if (lang && lang.toLowerCase().startsWith('vi')) {
-            this.recognition.language = lang;
+            this.recognition.lang = lang;
         } else {
-            this.recognition.language = 'vi-VN';
+            this.recognition.lang = 'vi-VN';
         }
     }
     

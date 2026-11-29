@@ -1,9 +1,10 @@
-version: '3.7'
-
 services:
-  ahihi123-chatbot:
-    image: VHN:v1
+  smarthome:
+    build: .
+    image: smarthome:v1
+    env_file: .env
     ports:
       - 80:8080
-    command: python main.py
+    volumes:
+      - ./data:/app/data
     restart: unless-stopped

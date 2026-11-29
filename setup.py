@@ -1,5 +1,11 @@
 import os
 
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 
 EMAIL_ACCOUNT = os.getenv("EMAIL_ACCOUNT", "YOUR EMAIL ACCOUNT (example@gmail.com)")

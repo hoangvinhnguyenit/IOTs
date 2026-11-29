@@ -88,3 +88,15 @@ Hãy đảm bảo rằng dự án bạn phải thỏa những điều kiện sau
 - Hãy trỏ `terminal/powershell` đúng thư mục của file main của dự án.
 - Cài đặt toàn bộ thư viện mà dự án cần ở file [thư viện cần của dự án](./requirement.txt)
 - Thiết lập các bộ phận cần thiết như (API keys, ...) tại file [setup.py](./setup.py)
+
+## Đăng nhập và phân quyền
+
+1. Đặt trong `.env`: `SECRET_KEY` (chuỗi ngẫu nhiên dài), `ADMIN_PASSWORD` (từ 8 ký tự).
+2. Chạy `python main.py`, đăng nhập bằng tài khoản `admin`.
+3. Vào **Phân quyền** để tạo thành viên và chọn thiết bị được phép.
+
+Chạy máy cá nhân hoặc Docker: tài khoản lưu ở `data/users.json`.
+
+Deploy Vercel: chạy `supabase/schema.sql` trong Supabase SQL Editor, rồi đặt
+`SECRET_KEY`, `ADMIN_PASSWORD`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` trong
+Environment Variables. Không đưa service key vào mã nguồn hoặc trình duyệt.

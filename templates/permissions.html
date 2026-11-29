@@ -1,0 +1,101 @@
+{% extends "layout.html" %}
+{% block title %}Phân quyền{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <h1>Phân quyền thiết bị</h1>
+    <p>Chọn ai được bật/tắt thiết bị nào. Quyền áp dụng cho cả nút bấm và lệnh qua trợ lý AI. Quản trị viên luôn có toàn quyền.</p>
+</div>
+
+{% for category, message in get_flashed_messages(with_categories=true) %}
+<div class="alert alert-{{ 'danger' if category == 'error' else 'success' }} py-2" role="alert">{{ message }}</div>
+{% endfor %}
+
+<div class="panel mb-3">
+    <div class="panel-title">Ma trận quyền</div>
+    <div class="table-responsive">
+        <table class="table matrix">
+            <thead>
+                <tr>
+                    <th>Tài khoản</th>
+                    <th>Vai trò</th>
+                    {% for d in devices %}<th class="center">{{ d.name }}</th>{% endfor %}
+                    <th class="center">Hoạt động</th>
+                    <th>Mật khẩu mới</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                {% set fid = "user-%d"|format(loop.index) %}
+                {% set me = u.username == user.username %}
+                <tr>
+                    <td class="fw-semibold">
+                        {{ u.username }}{% if me %} <span class="muted fw-normal">(bạn)</span>{% endif %}
+                        <form id="{{ fid }}" method="post" action="{{ url_for('update_user', username=u.username) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        </form>
+                    </td>
+                    <td>
+                        <select class="form-select form-select-sm" style="min-width:9.5rem" name="role" form="{{ fid }}" aria-label="Vai trò" {{ 'disabled' if me }}>
+                            {% for key, label in roles.items() %}
+                            <option value="{{ key }}" {{ 'selected' if u.role == key }}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </td>
+                    {% for d in devices %}
+                    <td class="center">
+                        <input class="form-check-input" type="checkbox" name="devices" value="{{ d.id }}" form="{{ fid }}"
+                            aria-label="{{ u.username }}: {{ d.name }}"
+                            {{ 'checked' if u.role == 'admin' or d.id in u.devices }} {{ 'disabled' if u.role == 'admin' }}>
+                    </td>
+                    {% endfor %}
+                    <td class="center">
+                        <input class="form-check-input" type="checkbox" name="active" form="{{ fid }}" aria-label="Hoạt động"
+                            {{ 'checked' if u.active }} {{ 'disabled' if me }}>
+                    </td>
+                    <td><input class="form-control form-control-sm" style="min-width:9rem" type="password" name="password" form="{{ fid }}" placeholder="Để trống nếu giữ" autocomplete="new-password" aria-label="Mật khẩu mới"></td>
+                    <td class="text-nowrap">
+                        <button class="btn btn-sm btn-accent" form="{{ fid }}" name="action" value="save">Lưu</button>
+                        {% if not me %}
+                        <button class="btn btn-sm btn-outline-danger" form="{{ fid }}" name="action" value="delete"
+                            onclick="return confirm('Xóa tài khoản này?')" aria-label="Xóa"><i class="bi bi-trash"></i></button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-title">Thêm tài khoản</div>
+    <form method="post" action="{{ url_for('create_user') }}" class="row g-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-md-4">
+            <label class="form-label" for="new-name">Tên đăng nhập</label>
+            <input class="form-control" id="new-name" name="username" required autocomplete="off">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label" for="new-pass">Mật khẩu (từ 8 ký tự)</label>
+            <input class="form-control" id="new-pass" name="password" type="password" minlength="8" required autocomplete="new-password">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label" for="new-role">Vai trò</label>
+            <select class="form-select" id="new-role" name="role">
+                <option value="member">Thành viên</option>
+                <option value="admin">Quản trị viên</option>
+            </select>
+        </div>
+        <div class="col-12">
+            {% for d in devices %}
+            <label class="form-check form-check-inline">
+                <input class="form-check-input" type="checkbox" name="devices" value="{{ d.id }}"> {{ d.name }}
+            </label>
+            {% endfor %}
+        </div>
+        <div class="col-12"><button class="btn btn-accent">Tạo tài khoản</button></div>
+    </form>
+</div>
+{% endblock %}
