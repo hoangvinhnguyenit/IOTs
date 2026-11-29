@@ -11,6 +11,11 @@
 <div class="alert alert-{{ 'danger' if category == 'error' else 'success' }} py-2" role="alert">{{ message }}</div>
 {% endfor %}
 
+{% if readonly %}
+<div class="alert alert-warning py-2">Chế độ tạm: chỉ có tài khoản quản trị từ biến môi trường. Kết nối Supabase để thêm và sửa tài khoản.</div>
+{% endif %}
+
+<fieldset {{ 'disabled' if readonly }}>
 <div class="panel mb-3">
     <div class="panel-title">Ma trận quyền</div>
     <div class="table-responsive">
@@ -98,4 +103,5 @@
         <div class="col-12"><button class="btn btn-accent">Tạo tài khoản</button></div>
     </form>
 </div>
+</fieldset>
 {% endblock %}

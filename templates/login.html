@@ -5,6 +5,9 @@
     <h1 class="h4 fw-bold">Đăng nhập</h1>
     <p class="muted small">Hệ thống nhà thông minh tích hợp trợ lý AI</p>
     {% if error %}<div class="alert alert-danger py-2">{{ error }}</div>{% endif %}
+    {% if no_secret %}
+    <div class="alert alert-warning small">Thiếu biến môi trường <code>SECRET_KEY</code>. Hãy thêm trên Vercel rồi Redeploy, nếu không việc đăng nhập sẽ không ổn định.</div>
+    {% endif %}
     {% if no_users %}
     <div class="alert alert-warning small">Chưa có tài khoản. Đặt biến môi trường <code>ADMIN_PASSWORD</code> (ít nhất 8 ký tự) rồi khởi động lại.</div>
     {% endif %}

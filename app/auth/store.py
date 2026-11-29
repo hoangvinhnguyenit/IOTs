@@ -4,6 +4,7 @@
 - Không có: lưu vào file JSON (chỉ phù hợp chạy máy cá nhân hoặc Docker,
   vì Vercel không cho ghi file lâu dài).
 """
+import hashlib
 import json
 import os
 import threading
@@ -75,10 +76,39 @@ class SupabaseStore:
         self._request("DELETE", {"username": f"eq.{username}"})
 
 
+class EnvAdminStore:
+    """Chế độ tạm trên Vercel khi chưa có Supabase: chỉ một tài khoản quản trị
+    lấy từ biến môi trường, không lưu được thay đổi."""
+
+    readonly = True
+
+    def __init__(self):
+        self.user = None
+        password = os.getenv("ADMIN_PASSWORD", "")
+        if len(password) < 8:
+            return
+        username = os.getenv("ADMIN_USERNAME", "admin").strip().lower()
+        # Muối cố định để mọi máy chủ Vercel tạo cùng một mã băm (giữ được đăng nhập).
+        salt = hashlib.sha256(f"{os.getenv('SECRET_KEY', '')}:{username}".encode()).hexdigest()[:16]
+        digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 600000).hex()
+        self.user = {"username": username, "role": "admin", "devices": [], "active": True,
+                     "password_hash": f"pbkdf2:sha256:600000${salt}${digest}"}
+
+    def all(self):
+        return [dict(self.user)] if self.user else []
+
+    def get(self, username):
+        if self.user and username == self.user["username"]:
+            return dict(self.user)
+        return None
+
+
 def create_store():
     url = os.getenv("SUPABASE_URL")
     key = os.getenv("SUPABASE_SERVICE_KEY")
     if url and key:
         return SupabaseStore(url, key)
+    if os.getenv("VERCEL"):
+        return EnvAdminStore()
     default = os.path.join(os.path.dirname(__file__), "..", "..", "data", "users.json")
     return JsonStore(os.getenv("USERS_FILE", os.path.abspath(default)))

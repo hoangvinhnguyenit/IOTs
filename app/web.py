@@ -34,6 +34,8 @@ def create_app(store=None):
         PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
     )
     store = store or create_store()
+    readonly = getattr(store, "readonly", False)
+    READONLY_MSG = "Chế độ tạm: chưa kết nối Supabase nên không lưu được tài khoản."
 
     @app.before_request
     def load_user():
@@ -70,7 +72,8 @@ def create_app(store=None):
                 session["stamp"] = sec.session_stamp(user)
                 return redirect(url_for("dashboard"))
             error = "Sai tên đăng nhập, mật khẩu hoặc tài khoản đã bị khóa."
-        return render_template("login.html", error=error, no_users=not store.all())
+        return render_template("login.html", error=error, no_users=not store.all(),
+                               no_secret=readonly and not os.getenv("SECRET_KEY"))
 
     @app.route("/logout", methods=["POST"])
     def logout():
@@ -92,11 +95,14 @@ def create_app(store=None):
     @app.route("/permissions")
     @sec.admin_required
     def permissions():
-        return render_template("permissions.html", users=store.all())
+        return render_template("permissions.html", users=store.all(), readonly=readonly)
 
     @app.route("/permissions/create", methods=["POST"])
     @sec.admin_required
     def create_user():
+        if readonly:
+            flash(READONLY_MSG, "error")
+            return redirect(url_for("permissions"))
         username = request.form.get("username", "").strip().lower()
         password = request.form.get("password", "")
         if not sec.USERNAME_RE.match(username):
@@ -114,6 +120,9 @@ def create_app(store=None):
     @app.route("/permissions/<username>", methods=["POST"])
     @sec.admin_required
     def update_user(username):
+        if readonly:
+            flash(READONLY_MSG, "error")
+            return redirect(url_for("permissions"))
         target = store.get(username) or abort(404)
         is_self = username == g.user["username"]
 
