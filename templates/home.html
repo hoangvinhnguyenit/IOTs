@@ -47,20 +47,20 @@
                 <button class="btn border-0 p-0" type="submit" id="send-message">
                     <span class="send-btn p-2"><i class="bi bi-send-fill text-body-secondary"></i></span>
                 </button>
-                <button class="btn btn-outline-secondary border-0 rounded-pill ms-2 d-flex align-items-center" type="button" id="voice-response-toggle"
-                    title="Bật/tắt phản hồi giọng nói" style="min-width: 130px;">
+                <button class="dropdown-item d-flex justify-content-center" type="button" id="voice-btn"
+                    title="Nhấp để bắt đầu ghi âm" aria-label="Ghi âm">
+                    <i class="bi bi-mic-fill fs-5" id="voice-icon"></i>
+                    <span id="voice-text" class="visually-hidden">Ghi âm</span>
+                </button>
+                <button class="btn btn-outline-secondary border-0 rounded-pill ms-2 d-flex align-items-center"
+                    type="button" id="voice-response-toggle" title="Bật/tắt phản hồi giọng nói"
+                    style="min-width: 130px;">
                     <span class="send-btn p-2"><i class="bi bi-volume-up-fill text-body-secondary"></i></span>
                     <span class="text-body-secondary ms-1">Giọng nói</span>
                     <span id="voice-response-status" class="text-body-secondary ms-2">Bật</span>
                 </button>
-                <ul class="dropdown-menu dropdown-menu-lg-end bg-body-secondary">
-                    <li>
-                        <button class="dropdown-item d-flex justify-content-center" type="button" id="voice-btn" title="Nhấp để bắt đầu ghi âm" aria-label="Ghi âm">
-                            <i class="bi bi-mic-fill fs-5" id="voice-icon"></i>
-                            <span id="voice-text" class="visually-hidden">Ghi âm</span>
-                        </button>
-                    </li>
-                </ul>
+
+                
             </div>
         </div>
     </div>
