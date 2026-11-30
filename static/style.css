@@ -290,3 +290,45 @@ form.show-send-btn .more-options-icon {
 #voice-text {
     display: inline-block;
 }
+
+/* ==================== NÚT BẬT/TẮT GIỌNG NÓI ==================== */
+#form .btn-group { flex-shrink: 0; }
+
+#voice-response-toggle {
+    flex: 0 0 auto;
+    justify-content: center;
+    padding: 2px 14px 2px 4px;
+    border: 1px solid var(--bs-border-color) !important;
+    background-color: transparent;
+    transition: all 0.2s ease;
+}
+
+/* Trạng thái tắt */
+#voice-response-toggle span,
+#voice-response-toggle i { color: var(--bs-secondary-color) !important; }
+#voice-response-toggle:hover { background-color: var(--bs-tertiary-bg); }
+
+/* Trạng thái bật */
+#voice-response-toggle.active {
+    background-color: #d63a00;
+    border-color: #d63a00 !important;
+}
+#voice-response-toggle.active span,
+#voice-response-toggle.active i { color: #fff !important; }
+#voice-response-toggle.active:hover {
+    background-color: #b83200;
+    border-color: #b83200 !important;
+}
+
+#voice-response-toggle .send-btn,
+#voice-response-toggle .send-btn:hover {
+    background-color: transparent;
+    width: 36px;
+    height: 36px;
+}
+
+/* Màn hình nhỏ: bỏ chữ "Giọng nói", chỉ giữ icon và trạng thái */
+@media (max-width: 576px) {
+    #voice-response-toggle { min-width: 0 !important; }
+    #voice-response-toggle > span:not(.send-btn):not(#voice-response-status) { display: none; }
+}
