@@ -51,7 +51,7 @@ def register_pages(app, store):
 
     # ---------- Thống kê điện ----------
     @app.route("/energy")
-    @sec.login_required
+    @sec.feature_required("energy")
     def energy():
         days = request.args.get("days", 7, type=int)
         if days not in PERIODS:
@@ -83,7 +83,7 @@ def register_pages(app, store):
 
     # ---------- Lịch sử điều khiển ----------
     @app.route("/history")
-    @sec.login_required
+    @sec.feature_required("history")
     def history():
         def load(db):
             allowed = sec.allowed_devices(g.user)
@@ -103,7 +103,7 @@ def register_pages(app, store):
 
     # ---------- Lịch sử chat ----------
     @app.route("/chats")
-    @sec.login_required
+    @sec.feature_required("chats")
     def chats():
         def load(db):
             sessions = db.select("chat_sessions", own({
@@ -120,14 +120,14 @@ def register_pages(app, store):
 
     # ---------- Thiết bị và công suất ----------
     @app.route("/devices")
-    @sec.admin_required
+    @sec.feature_required("devices")
     def device_list():
         return page("devices.html",
                     lambda db: {"items": db.select("devices", {"select": "*", "order": "id"})},
                     items=[], types=TYPES)
 
     @app.route("/devices/save", methods=["POST"])
-    @sec.admin_required
+    @sec.feature_required("devices")
     def device_save():
         db = app.config.get("DB") or abort(400, "Chưa kết nối Supabase.")
         form = request.form

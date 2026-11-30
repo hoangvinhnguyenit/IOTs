@@ -3,8 +3,8 @@
 
 {% block content %}
 <div class="page-head">
-    <h1>Phân quyền thiết bị</h1>
-    <p>Chọn ai được bật/tắt thiết bị nào. Quyền áp dụng cho cả nút bấm và lệnh qua trợ lý AI. Quản trị viên luôn có toàn quyền.</p>
+    <h1>Phân quyền</h1>
+    <p>Chọn thiết bị được bật/tắt và chức năng web được dùng cho từng tài khoản. Quản trị viên luôn có toàn quyền.</p>
 </div>
 
 {% for category, message in get_flashed_messages(with_categories=true) %}
@@ -17,7 +17,7 @@
 
 <fieldset {{ 'disabled' if readonly }}>
 <div class="panel mb-3">
-    <div class="panel-title">Ma trận quyền</div>
+    <div class="panel-title">Quyền thiết bị</div>
     <div class="table-responsive">
         <table class="table matrix">
             <thead>
@@ -74,6 +74,38 @@
     </div>
 </div>
 
+<div class="panel mb-3">
+    <div class="panel-title">Quyền chức năng web</div>
+    <div class="table-responsive">
+        <table class="table matrix">
+            <thead>
+                <tr>
+                    <th>Tài khoản</th>
+                    {% for key, item in all_features.items() %}<th class="center">{{ item[0] }}</th>{% endfor %}
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                {% set fid = "user-%d"|format(loop.index) %}
+                {% set chosen = u.features if u.features is defined and u.features is not none else default_features %}
+                <tr>
+                    <td class="fw-semibold">{{ u.username }}</td>
+                    {% for key, item in all_features.items() %}
+                    <td class="center">
+                        <input class="form-check-input" type="checkbox" name="features" value="{{ key }}" form="{{ fid }}"
+                            aria-label="{{ u.username }}: {{ item[0] }}"
+                            {{ 'checked' if u.role == 'admin' or key in chosen }} {{ 'disabled' if u.role == 'admin' }}>
+                    </td>
+                    {% endfor %}
+                    <td><button class="btn btn-sm btn-accent" form="{{ fid }}" name="action" value="save">Lưu</button></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
 <div class="panel">
     <div class="panel-title">Thêm tài khoản</div>
     <form method="post" action="{{ url_for('create_user') }}" class="row g-3">
@@ -97,6 +129,14 @@
             {% for d in devices %}
             <label class="form-check form-check-inline">
                 <input class="form-check-input" type="checkbox" name="devices" value="{{ d.id }}"> {{ d.name }}
+            </label>
+            {% endfor %}
+        </div>
+        <div class="col-12">
+            <div class="small muted mb-1">Chức năng web</div>
+            {% for key, item in all_features.items() %}
+            <label class="form-check form-check-inline">
+                <input class="form-check-input" type="checkbox" name="features" value="{{ key }}" {{ 'checked' if key in default_features }}> {{ item[0] }}
             </label>
             {% endfor %}
         </div>

@@ -5,6 +5,7 @@ import secrets
 from datetime import timedelta
 
 import openai
+import requests
 from flask import (Flask, abort, flash, g, jsonify, redirect, render_template,
                    request, session, url_for)
 
@@ -88,7 +89,11 @@ def create_app(store=None, db=None):
     def inject():
         return {"user": g.get("user"), "csrf_token": sec.csrf_token,
                 "devices": list_devices(), "roles": sec.ROLES,
-                "allowed": sec.allowed_devices(g.get("user"))}
+                "allowed": sec.allowed_devices(g.get("user")),
+                "features": sec.allowed_features(g.get("user")),
+                "all_features": sec.FEATURES,
+                "default_features": sec.DEFAULT_FEATURES,
+                "landing": sec.landing_endpoint(g.get("user"))}
 
     # ---------- Đăng nhập ----------
     @app.route("/login", methods=["GET", "POST"])
@@ -102,7 +107,7 @@ def create_app(store=None, db=None):
                 session.permanent = True
                 session["username"] = username
                 session["stamp"] = sec.session_stamp(user)
-                return redirect(url_for("dashboard"))
+                return redirect(url_for(sec.landing_endpoint(user) or "no_access"))
             error = "Sai tên đăng nhập, mật khẩu hoặc tài khoản đã bị khóa."
         return render_template("login.html", error=error, no_users=not store.all(),
                                no_secret=readonly and not os.getenv("SECRET_KEY"))
@@ -113,21 +118,42 @@ def create_app(store=None, db=None):
         return redirect(url_for("login"))
 
     # ---------- Trang ----------
+    def entry(feature, template):
+        """Trang vào chính: không có quyền thì chuyển sang trang được phép."""
+        if feature in sec.allowed_features(g.user):
+            return render_template(template)
+        return redirect(url_for(sec.landing_endpoint(g.user) or "no_access"))
+
     @app.route("/")
     @sec.login_required
     def home():
-        return render_template("home.html")
+        return entry("assistant", "home.html")
 
     @app.route("/introduction")
     @sec.login_required
     def dashboard():
-        return render_template("introduction.html")
+        return entry("dashboard", "introduction.html")
+
+    @app.route("/no-access")
+    @sec.login_required
+    def no_access():
+        return render_template("no_access.html")
 
     # ---------- Phân quyền ----------
     @app.route("/permissions")
     @sec.admin_required
     def permissions():
         return render_template("permissions.html", users=store.all(), readonly=readonly)
+
+    def save_user(account, done):
+        try:
+            store.put(account)
+        except requests.HTTPError as error:
+            if error.response is None or "features" not in error.response.text:
+                raise
+            flash("CSDL chưa có cột quyền chức năng. Hãy chạy supabase/002_features.sql.", "error")
+        else:
+            flash(done, "ok")
 
     @app.route("/permissions/create", methods=["POST"])
     @sec.admin_required
@@ -144,9 +170,12 @@ def create_app(store=None, db=None):
         elif store.get(username):
             flash("Tên đăng nhập đã tồn tại.", "error")
         else:
-            store.put(sec.new_user(username, password, request.form.get("role"),
-                                   request.form.getlist("devices")))
-            flash(f"Đã tạo tài khoản {username}.", "ok")
+            account = sec.new_user(username, password, request.form.get("role"),
+                                   request.form.getlist("devices"))
+            if account["role"] != "admin":
+                chosen = request.form.getlist("features")
+                account["features"] = [f for f in sec.FEATURES if f in chosen]
+            save_user(account, f"Đã tạo tài khoản {username}.")
         return redirect(url_for("permissions"))
 
     @app.route("/permissions/<username>", methods=["POST"])
@@ -171,6 +200,8 @@ def create_app(store=None, db=None):
             flash(f"Mật khẩu mới cần ít nhất {sec.MIN_PASSWORD} ký tự.", "error")
             return redirect(url_for("permissions"))
 
+        was_admin = target["role"] == "admin"
+
         # Không cho tự hạ quyền hoặc tự khóa, để luôn còn một quản trị viên.
         if not is_self:
             role = request.form.get("role")
@@ -179,12 +210,14 @@ def create_app(store=None, db=None):
         if target["role"] != "admin":
             chosen = request.form.getlist("devices")
             target["devices"] = [d for d in device_ids() if d in chosen]
+            # Hạ từ admin xuống: ô chọn đang bị khóa nên dùng quyền mặc định.
+            chosen = sec.DEFAULT_FEATURES if was_admin else request.form.getlist("features")
+            target["features"] = [f for f in sec.FEATURES if f in chosen]
         if password:
             target["password_hash"] = sec.new_user(username, password)["password_hash"]
-        store.put(target)
+        save_user(target, f"Đã lưu quyền của {username}.")
         if is_self and password:
             session["stamp"] = sec.session_stamp(target)
-        flash(f"Đã lưu quyền của {username}.", "ok")
         return redirect(url_for("permissions"))
 
     # ---------- Thiết bị ----------
@@ -193,7 +226,7 @@ def create_app(store=None, db=None):
         return jsonify({"message": result["content"]}), 200 if ok else 502
 
     @app.route("/toggle_led<led>", methods=["POST"])
-    @sec.login_required
+    @sec.feature_required("dashboard")
     def toggle_led(led):
         if led not in device_ids():
             abort(404)
@@ -205,7 +238,7 @@ def create_app(store=None, db=None):
         return device_reply(recorder.control(led, "toggle", "web", username))
 
     @app.route("/control_all", methods=["POST"])
-    @sec.login_required
+    @sec.feature_required("dashboard")
     def control_all():
         action = "on" if request.args.get("action") == "on" else "off"
         leds = sec.allowed_devices(g.user)
@@ -218,14 +251,14 @@ def create_app(store=None, db=None):
         return device_reply(result)
 
     @app.route("/get_status")
-    @sec.login_required
+    @sec.feature_required("dashboard")
     def device_status():
         status = get_status()
         recorder.sync_status(status, device_ids())
         return jsonify(status)
 
     @app.route("/esp_sensor")
-    @sec.login_required
+    @sec.feature_required("dashboard")
     def esp_sensor():
         sensor = get_sensor_data()
         recorder.sensor(sensor)
@@ -235,7 +268,7 @@ def create_app(store=None, db=None):
 
     # ---------- Trợ lý AI ----------
     @app.route("/bot", methods=["POST"])
-    @sec.login_required
+    @sec.feature_required("assistant")
     def bot():
         req = request.get_json(silent=True) or {}
         prompt = str(req.get("message") or "")
@@ -259,7 +292,7 @@ def create_app(store=None, db=None):
         return jsonify({"model": response})
 
     @app.route("/tts", methods=["POST"])
-    @sec.login_required
+    @sec.feature_required("assistant")
     def tts():
         text = (request.get_json(silent=True) or {}).get("text", "").strip()
         if not text:

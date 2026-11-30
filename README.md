@@ -109,3 +109,5 @@ Vercel chưa có Supabase (chế độ tạm): chỉ đặt `SECRET_KEY`, `ADMIN
    `ADMIN_PASSWORD` trong `.env` (máy cá nhân) hoặc Environment Variables (Vercel), rồi deploy lại.
 
 Không đưa Secret key vào mã nguồn hoặc trình duyệt.
+
+CSDL tạo trước khi có phân quyền chức năng: chạy thêm `supabase/002_features.sql`.

@@ -17,6 +17,8 @@ create table if not exists public.app_users (
 alter table public.app_users add column if not exists full_name  text;
 alter table public.app_users add column if not exists auth_id    uuid unique references auth.users(id) on delete set null;
 alter table public.app_users add column if not exists created_at timestamptz not null default now();
+alter table public.app_users add column if not exists features jsonb not null
+    default '["dashboard","assistant","energy","history","chats"]'::jsonb;
 
 -- ---------- 2. THIẾT BỊ VÀ CÔNG SUẤT ----------
 create table if not exists public.devices (
@@ -350,7 +352,7 @@ begin
 end $$;
 
 -- Không bao giờ cho trình duyệt đọc password_hash
-grant select (username, full_name, role, devices, active, auth_id, created_at) on public.app_users to authenticated;
+grant select (username, full_name, role, devices, features, active, auth_id, created_at) on public.app_users to authenticated;
 create policy p_read on public.app_users for select to authenticated
     using (public.is_admin() or auth_id = auth.uid());
 create policy p_read on public.devices for select to authenticated using (public.can_use_device(id));
