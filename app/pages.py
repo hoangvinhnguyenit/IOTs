@@ -3,12 +3,13 @@
 Server đọc Supabase bằng khóa bí mật (bỏ qua RLS), nên MỌI truy vấn ở đây
 phải tự lọc theo người đăng nhập."""
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from flask import abort, flash, g, redirect, render_template, request, url_for
 
 from .auth import security as sec
 from .db import in_list
+from .tariff import TIERS, bill
 
 VN = timezone(timedelta(hours=7))
 TYPES = {"light": "Đèn", "fan": "Quạt", "other": "Khác"}
@@ -28,6 +29,7 @@ def vn_time(value):
 
 def register_pages(app, store):
     app.add_template_filter(vn_time)
+    app.add_template_filter(lambda v: f"{v:,.0f}".replace(",", "."), "vnd")
 
     def page(template, loader, **context):
         """Gọi loader(db); chưa cấu hình hoặc lỗi thì hiện thông báo thay vì sập trang."""
@@ -48,6 +50,22 @@ def register_pages(app, store):
         if g.user["role"] != "admin":
             params["username"] = f"eq.{g.user['username']}"
         return params
+
+    def monthly_bills(db, allowed, sim):
+        """Giá bậc thang tính theo tháng, nên không phụ thuộc bộ lọc số ngày."""
+        today = datetime.now(VN).date()
+        year, month = divmod(today.year * 12 + today.month - 1 - 2, 12)
+        rows = db.select("v_energy_daily", {
+            "select": "day,energy_kwh", "is_simulated": "is.true" if sim else "is.false",
+            "day": f"gte.{date(year, month + 1, 1).isoformat()}",
+            "device_id": in_list(allowed), "order": "day.desc", "limit": "1000"})
+        totals = {}
+        for r in rows:
+            key = r["day"][:7]
+            totals[key] = totals.get(key, 0.0) + float(r["energy_kwh"])
+        return [{"label": f"{k[5:]}/{k[:4]}", "current": k == today.isoformat()[:7],
+                 **bill(v, date.fromisoformat(k + "-01"))}
+                for k, v in sorted(totals.items(), reverse=True)]
 
     # ---------- Thống kê điện ----------
     @app.route("/energy")
@@ -74,13 +92,14 @@ def register_pages(app, store):
                 item["kwh"] += kwh
                 item["hours"] += minutes / 60
                 by_day[r["day"]] = by_day.get(r["day"], 0.0) + kwh
-            return {"by_device": [by_device[k] for k in sorted(by_device)], "by_day": by_day,
+            return {"bills": monthly_bills(db, allowed, sim),
+                    "by_device": [by_device[k] for k in sorted(by_device)], "by_day": by_day,
                     "total_kwh": sum(d["kwh"] for d in by_device.values()),
                     "total_hours": sum(d["hours"] for d in by_device.values()),
                     "peak": max(by_day.values(), default=0)}
 
         return page("energy.html", load, sim=sim, days=days, periods=PERIODS, by_device=[], by_day={},
-                    total_kwh=0, total_hours=0, peak=0)
+                    total_kwh=0, total_hours=0, peak=0, bills=[], tiers=TIERS)
 
     # ---------- Lịch sử điều khiển ----------
     @app.route("/history")
