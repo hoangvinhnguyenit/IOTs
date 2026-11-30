@@ -1,10 +1,11 @@
 {% extends "layout.html" %}
+{% from "_pager.html" import pager with context %}
 {% block title %}Lịch sử chat{% endblock %}
 
 {% block content %}
 <div class="page-head">
     <h1>Lịch sử chat</h1>
-    <p>20 phiên gần nhất{{ ' của tất cả người dùng' if user.role == 'admin' else ' của bạn' }}.</p>
+    <p id="phien">Mỗi trang {{ size }} phiên, mới nhất trước,{{ ' của tất cả người dùng' if user.role == 'admin' else ' của bạn' }}.</p>
 </div>
 {% include "_notice.html" %}
 
@@ -30,4 +31,5 @@
 {% else %}
 {% if not problem %}<div class="panel muted">Chưa có hội thoại nào.</div>{% endif %}
 {% endfor %}
+{{ pager('page', page_no, has_next, 'phien') }}
 {% endblock %}

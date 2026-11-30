@@ -1,14 +1,15 @@
 {% extends "layout.html" %}
+{% from "_pager.html" import pager with context %}
 {% block title %}Lịch sử{% endblock %}
 
 {% block content %}
 <div class="page-head">
     <h1>Lịch sử điều khiển</h1>
-    <p>{{ limit }} dòng mới nhất, giờ Việt Nam. Lệnh điều khiển: thành viên chỉ thấy lệnh của mình.</p>
+    <p>Mới nhất trước, mỗi trang {{ size }} dòng, giờ Việt Nam. Lệnh điều khiển: thành viên chỉ thấy lệnh của mình.</p>
 </div>
 {% include "_notice.html" %}
 
-<div class="panel mb-3">
+<div class="panel mb-3" id="bat-tat">
     <div class="panel-title">Bật / tắt thiết bị</div>
     <div class="table-responsive">
         <table class="table matrix">
@@ -29,9 +30,10 @@
             </tbody>
         </table>
     </div>
+    {{ pager('ev', ev_page, ev_next, 'bat-tat') }}
 </div>
 
-<div class="panel">
+<div class="panel" id="lenh">
     <div class="panel-title">Lệnh điều khiển (kể cả lệnh bị chặn hoặc lỗi)</div>
     <div class="table-responsive">
         <table class="table matrix">
@@ -53,5 +55,6 @@
             </tbody>
         </table>
     </div>
+    {{ pager('cmd', cmd_page, cmd_next, 'lenh') }}
 </div>
 {% endblock %}

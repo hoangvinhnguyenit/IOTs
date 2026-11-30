@@ -1,0 +1,19 @@
+{# Thanh phân trang: giữ nguyên các bộ lọc đang chọn trên địa chỉ #}
+{% macro pager(param, page, has_next, anchor, total=None) %}
+{% if page > 1 or has_next %}
+<nav class="d-flex justify-content-end align-items-center gap-2 mt-2" aria-label="Phân trang">
+    {% macro link(number, label, enabled) %}
+    {% set args = dict(request.args.to_dict(), **{param: number}) %}
+    {% if enabled %}
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for(request.endpoint, _anchor=anchor, **args) }}">{{ label }}</a>
+    {% else %}
+    <span class="btn btn-sm btn-outline-secondary disabled">{{ label }}</span>
+    {% endif %}
+    {% endmacro %}
+    {{ link(1, '« Đầu', page > 1) }}
+    {{ link(page - 1, '‹ Trước', page > 1) }}
+    <span class="small muted">Trang {{ page }}{% if total %} / {{ total }}{% endif %}</span>
+    {{ link(page + 1, 'Sau ›', has_next) }}
+</nav>
+{% endif %}
+{% endmacro %}

@@ -18,7 +18,19 @@ SOURCES = {"web": "Nút trên web", "chat_text": "Chatbot (chữ)", "chat_voice"
 VERDICTS = {"allowed": "Cho phép", "denied": "Không có quyền", "invalid": "Không hợp lệ",
             "need_confirm": "Chờ xác nhận", "clarify": "Cần hỏi lại"}
 PERIODS = {1: "Hôm nay", 7: "7 ngày", 30: "30 ngày"}
-LIMIT = 100
+DAYS_PER_PAGE = 10
+ROWS_PER_PAGE = 15
+CHATS_PER_PAGE = 5
+
+
+def page_number(name):
+    return min(max(request.args.get(name, 1, type=int), 1), 100000)
+
+
+def select_page(db, table, params, number, size):
+    """Trả về (dòng của trang, còn trang sau không): đọc dư 1 dòng để biết."""
+    rows = db.select(table, {**params, "limit": str(size + 1), "offset": str((number - 1) * size)})
+    return rows[:size], len(rows) > size
 MAX_RANGE = 366  # số ngày tối đa mỗi lần xem
 
 
@@ -125,6 +137,9 @@ def register_pages(app, store):
                 item["kwh"] += kwh
                 item["hours"] += minutes / 60
                 by_day[r["day"]] = by_day.get(r["day"], 0.0) + kwh
+            pages = max((count + DAYS_PER_PAGE - 1) // DAYS_PER_PAGE, 1)
+            number = min(page_number("page"), pages)
+            days_shown = list(by_day.items())[(number - 1) * DAYS_PER_PAGE:number * DAYS_PER_PAGE]
             # Nút chọn nhanh: giữ 3 tháng gần nhất. Chọn ngày: các tháng trong khoảng.
             if custom:
                 bill_from, bill_to = first, last
@@ -132,13 +147,14 @@ def register_pages(app, store):
                 year, month = divmod(today.year * 12 + today.month - 3, 12)
                 bill_from, bill_to = date(year, month + 1, 1), today
             return {"bills": monthly_bills(db, allowed, sim, bill_from, bill_to),
-                    "by_device": [by_device[k] for k in sorted(by_device)], "by_day": by_day,
+                    "by_device": [by_device[k] for k in sorted(by_device)], "by_day": dict(days_shown),
+                    "day_page": number, "day_pages": pages,
                     "total_kwh": sum(d["kwh"] for d in by_device.values()),
                     "total_hours": sum(d["hours"] for d in by_device.values()),
                     "peak": max(by_day.values(), default=0)}
 
         return page("energy.html", load, sim=sim, days=days, periods=PERIODS, note=note,
-                    first=first, last=last, today=today, by_device=[], by_day={},
+                    first=first, last=last, today=today, by_device=[], by_day={}, day_page=1, day_pages=1,
                     total_kwh=0, total_hours=0, peak=0, bills=[], tiers=TIERS)
 
     # ---------- Lịch sử điều khiển ----------
@@ -147,36 +163,41 @@ def register_pages(app, store):
     def history():
         def load(db):
             allowed = sec.allowed_devices(g.user)
-            events = []
+            ev, cmd = page_number("ev"), page_number("cmd")
+            events, ev_next = [], False
             if allowed:
-                events = db.select("device_events", {
+                events, ev_next = select_page(db, "device_events", {
                     "select": "device_id,is_on,source,username,power_w,occurred_at,is_simulated",
-                    "device_id": in_list(allowed), "order": "occurred_at.desc", "limit": str(LIMIT)})
-            commands = db.select("command_logs", own({
+                    "device_id": in_list(allowed), "order": "occurred_at.desc,id.desc"}, ev, ROWS_PER_PAGE)
+            commands, cmd_next = select_page(db, "command_logs", own({
                 "select": "device_id,source,username,arguments,verdict,success,error_message,received_at",
-                "order": "received_at.desc", "limit": str(LIMIT)}))
+                "order": "received_at.desc,id.desc"}), cmd, ROWS_PER_PAGE)
             names = {d["id"]: d["name"] for d in db.select("devices", {"select": "id,name"})}
-            return {"events": events, "commands": commands, "names": names}
+            return {"events": events, "commands": commands, "names": names,
+                    "ev_page": ev, "ev_next": ev_next, "cmd_page": cmd, "cmd_next": cmd_next}
 
         return page("history.html", load, events=[], commands=[], names={},
-                    sources=SOURCES, verdicts=VERDICTS, limit=LIMIT)
+                    sources=SOURCES, verdicts=VERDICTS, size=ROWS_PER_PAGE,
+                    ev_page=1, ev_next=False, cmd_page=1, cmd_next=False)
 
     # ---------- Lịch sử chat ----------
     @app.route("/chats")
     @sec.feature_required("chats")
     def chats():
         def load(db):
-            sessions = db.select("chat_sessions", own({
-                "select": "id,username,title,created_at", "order": "created_at.desc", "limit": "20"}))
+            number = page_number("page")
+            sessions, has_next = select_page(db, "chat_sessions", own({
+                "select": "id,username,title,created_at", "order": "created_at.desc,id"}),
+                number, CHATS_PER_PAGE)
             by_id = {s["id"]: {**s, "messages": []} for s in sessions}
             if by_id:
                 for m in db.select("chat_messages", {
                         "select": "session_id,role,input_type,content,created_at",
-                        "session_id": in_list(by_id), "order": "id.desc", "limit": "500"}):
+                        "session_id": in_list(by_id), "order": "id.desc", "limit": "1000"}):
                     by_id[m["session_id"]]["messages"].insert(0, m)
-            return {"sessions": list(by_id.values())}
+            return {"sessions": list(by_id.values()), "page_no": number, "has_next": has_next}
 
-        return page("chats.html", load, sessions=[])
+        return page("chats.html", load, sessions=[], page_no=1, has_next=False, size=CHATS_PER_PAGE)
 
     # ---------- Thiết bị và công suất ----------
     @app.route("/devices")
