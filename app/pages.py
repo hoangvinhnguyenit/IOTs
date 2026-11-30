@@ -19,6 +19,29 @@ VERDICTS = {"allowed": "Cho phép", "denied": "Không có quyền", "invalid": "
             "need_confirm": "Chờ xác nhận", "clarify": "Cần hỏi lại"}
 PERIODS = {1: "Hôm nay", 7: "7 ngày", 30: "30 ngày"}
 LIMIT = 100
+MAX_RANGE = 366  # số ngày tối đa mỗi lần xem
+
+
+def parse_day(value):
+    try:
+        day = date.fromisoformat(value or "")
+    except ValueError:
+        return None
+    return day if day.year >= 2000 else None
+
+
+def daily_rows(db, allowed, sim, first, last, select):
+    """Đọc v_energy_daily từ ngày first đến last, đủ mọi dòng (Supabase giới hạn 1000/lần)."""
+    rows = []
+    while True:
+        batch = db.select("v_energy_daily", {
+            "select": select, "is_simulated": "is.true" if sim else "is.false",
+            "day": [f"gte.{first.isoformat()}", f"lte.{last.isoformat()}"],
+            "device_id": in_list(allowed), "order": "day.desc,device_id",
+            "limit": "1000", "offset": str(len(rows))})
+        rows += batch
+        if len(batch) < 1000:
+            return rows
 
 
 def vn_time(value):
@@ -51,16 +74,12 @@ def register_pages(app, store):
             params["username"] = f"eq.{g.user['username']}"
         return params
 
-    def monthly_bills(db, allowed, sim):
-        """Giá bậc thang tính theo tháng, nên không phụ thuộc bộ lọc số ngày."""
+    def monthly_bills(db, allowed, sim, first, last):
+        """Tiền theo TRỌN THÁNG (giá bậc thang tính theo tháng), từ tháng của first đến last."""
         today = datetime.now(VN).date()
-        year, month = divmod(today.year * 12 + today.month - 1 - 2, 12)
-        rows = db.select("v_energy_daily", {
-            "select": "day,energy_kwh", "is_simulated": "is.true" if sim else "is.false",
-            "day": f"gte.{date(year, month + 1, 1).isoformat()}",
-            "device_id": in_list(allowed), "order": "day.desc", "limit": "1000"})
+        end = (last.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
         totals = {}
-        for r in rows:
+        for r in daily_rows(db, allowed, sim, first.replace(day=1), end, "day,energy_kwh"):
             key = r["day"][:7]
             totals[key] = totals.get(key, 0.0) + float(r["energy_kwh"])
         return [{"label": f"{k[5:]}/{k[:4]}", "current": k == today.isoformat()[:7],
@@ -71,34 +90,55 @@ def register_pages(app, store):
     @app.route("/energy")
     @sec.feature_required("energy")
     def energy():
-        days = request.args.get("days", 7, type=int)
-        if days not in PERIODS:
-            days = 7
         sim = request.args.get("sim") == "1"  # xem dữ liệu chạy thử
+        today = datetime.now(VN).date()
+        first = parse_day(request.args.get("from"))
+        last = parse_day(request.args.get("to"))
+        custom = bool(first or last)
+        note = None
+        if custom:
+            # Thiếu một đầu thì lấy đầu còn lại; nhập ngược thì đổi chỗ.
+            last = min(last or today, today)
+            first = min(first or last, today)
+            first, last = min(first, last), max(first, last)
+            if (last - first).days >= MAX_RANGE:
+                first = last - timedelta(days=MAX_RANGE - 1)
+                note = f"Chỉ xem tối đa {MAX_RANGE} ngày mỗi lần."
+            days = None
+        else:
+            days = request.args.get("days", 7, type=int)
+            if days not in PERIODS:
+                days = 7
+            last, first = today, today - timedelta(days=days - 1)
+        count = (last - first).days + 1
 
         def load(db):
             allowed = sec.allowed_devices(g.user)
             if not allowed:
                 return {}
-            since = datetime.now(VN).date() - timedelta(days=days - 1)
-            rows = db.select("v_energy_daily", {
-                "select": "device_id,device_name,day,minutes_on,energy_kwh",
-                "is_simulated": "is.true" if sim else "is.false", "day": f"gte.{since.isoformat()}",
-                "device_id": in_list(allowed), "order": "day.desc,device_id", "limit": "1000"})
-            by_device, by_day = {}, {(since + timedelta(i)).isoformat(): 0.0 for i in range(days)}
+            rows = daily_rows(db, allowed, sim, first, last,
+                              "device_id,device_name,day,minutes_on,energy_kwh")
+            by_device, by_day = {}, {(first + timedelta(i)).isoformat(): 0.0 for i in range(count)}
             for r in rows:
                 kwh, minutes = float(r["energy_kwh"]), float(r["minutes_on"])
                 item = by_device.setdefault(r["device_id"], {"name": r["device_name"], "kwh": 0.0, "hours": 0.0})
                 item["kwh"] += kwh
                 item["hours"] += minutes / 60
                 by_day[r["day"]] = by_day.get(r["day"], 0.0) + kwh
-            return {"bills": monthly_bills(db, allowed, sim),
+            # Nút chọn nhanh: giữ 3 tháng gần nhất. Chọn ngày: các tháng trong khoảng.
+            if custom:
+                bill_from, bill_to = first, last
+            else:
+                year, month = divmod(today.year * 12 + today.month - 3, 12)
+                bill_from, bill_to = date(year, month + 1, 1), today
+            return {"bills": monthly_bills(db, allowed, sim, bill_from, bill_to),
                     "by_device": [by_device[k] for k in sorted(by_device)], "by_day": by_day,
                     "total_kwh": sum(d["kwh"] for d in by_device.values()),
                     "total_hours": sum(d["hours"] for d in by_device.values()),
                     "peak": max(by_day.values(), default=0)}
 
-        return page("energy.html", load, sim=sim, days=days, periods=PERIODS, by_device=[], by_day={},
+        return page("energy.html", load, sim=sim, days=days, periods=PERIODS, note=note,
+                    first=first, last=last, today=today, by_device=[], by_day={},
                     total_kwh=0, total_hours=0, peak=0, bills=[], tiers=TIERS)
 
     # ---------- Lịch sử điều khiển ----------

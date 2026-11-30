@@ -8,14 +8,26 @@
 </div>
 {% include "_notice.html" %}
 
-<div class="d-flex gap-2 mb-3">
+<div class="d-flex flex-wrap align-items-end gap-2 mb-3">
     {% for key, label in periods.items() %}
     <a class="btn btn-sm {{ 'btn-accent' if key == days else 'btn-outline-secondary' }}" href="{{ url_for('energy', days=key, sim=1 if sim else None) }}">{{ label }}</a>
     {% endfor %}
-    <a class="btn btn-sm ms-auto {{ 'btn-warning' if sim else 'btn-outline-secondary' }}" href="{{ url_for('energy', days=days, sim=None if sim else 1) }}">
+    <form method="get" action="{{ url_for('energy') }}" class="d-flex flex-wrap align-items-end gap-2 ms-md-2">
+        {% if sim %}<input type="hidden" name="sim" value="1">{% endif %}
+        <label class="small">Từ ngày
+            <input type="date" class="form-control form-control-sm" name="from" value="{{ first.isoformat() }}" max="{{ today.isoformat() }}" required>
+        </label>
+        <label class="small">Đến ngày
+            <input type="date" class="form-control form-control-sm" name="to" value="{{ last.isoformat() }}" max="{{ today.isoformat() }}" required>
+        </label>
+        <button class="btn btn-sm {{ 'btn-accent' if not days else 'btn-outline-secondary' }}"><i class="bi bi-search"></i> Xem</button>
+    </form>
+    <a class="btn btn-sm ms-auto {{ 'btn-warning' if sim else 'btn-outline-secondary' }}"
+       href="{{ url_for('energy', days=days, sim=None if sim else 1, **({} if days else {'from': first.isoformat(), 'to': last.isoformat()})) }}">
         {{ 'Quay lại dữ liệu thật' if sim else 'Xem dữ liệu chạy thử' }}
     </a>
 </div>
+<p class="small muted">Đang xem từ {{ first.strftime('%d/%m/%Y') }} đến {{ last.strftime('%d/%m/%Y') }}.{% if note %} {{ note }}{% endif %}</p>
 {% if sim %}<div class="alert alert-warning py-2">Đang xem <strong>dữ liệu chạy thử (mô phỏng)</strong>, không phải số liệu thật.</div>{% endif %}
 
 <div class="row g-3 mb-3">
@@ -58,7 +70,7 @@
             </tbody>
         </table>
     </div>
-    <p class="small muted mb-2">Giá theo QĐ 2892/QĐ-BCT, áp dụng từ 01/11/2026. Chỉ tính các thiết bị bạn được xem, như thể đây là toàn bộ điện của công tơ trong tháng. Dấu *: tháng trước 11/2026, quy đổi theo giá mới.</p>
+    <p class="small muted mb-2">Giá theo QĐ 2892/QĐ-BCT, áp dụng từ 01/11/2026. Tiền luôn tính theo trọn tháng. Chỉ tính các thiết bị bạn được xem, như thể đây là toàn bộ điện của công tơ trong tháng. Dấu *: tháng trước 11/2026, quy đổi theo giá mới.</p>
     <details>
         <summary class="small">Biểu giá bậc thang (chưa VAT)</summary>
         <table class="table table-sm mt-2 mb-0" style="max-width:24rem">
