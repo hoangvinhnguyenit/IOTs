@@ -56,6 +56,7 @@ def register_pages(app, store):
         days = request.args.get("days", 7, type=int)
         if days not in PERIODS:
             days = 7
+        sim = request.args.get("sim") == "1"  # xem dữ liệu chạy thử
 
         def load(db):
             allowed = sec.allowed_devices(g.user)
@@ -64,7 +65,7 @@ def register_pages(app, store):
             since = datetime.now(VN).date() - timedelta(days=days - 1)
             rows = db.select("v_energy_daily", {
                 "select": "device_id,device_name,day,minutes_on,energy_kwh",
-                "is_simulated": "is.false", "day": f"gte.{since.isoformat()}",
+                "is_simulated": "is.true" if sim else "is.false", "day": f"gte.{since.isoformat()}",
                 "device_id": in_list(allowed), "order": "day.desc,device_id", "limit": "1000"})
             by_device, by_day = {}, {(since + timedelta(i)).isoformat(): 0.0 for i in range(days)}
             for r in rows:
@@ -78,7 +79,7 @@ def register_pages(app, store):
                     "total_hours": sum(d["hours"] for d in by_device.values()),
                     "peak": max(by_day.values(), default=0)}
 
-        return page("energy.html", load, days=days, periods=PERIODS, by_device=[], by_day={},
+        return page("energy.html", load, sim=sim, days=days, periods=PERIODS, by_device=[], by_day={},
                     total_kwh=0, total_hours=0, peak=0)
 
     # ---------- Lịch sử điều khiển ----------
@@ -90,7 +91,7 @@ def register_pages(app, store):
             events = []
             if allowed:
                 events = db.select("device_events", {
-                    "select": "device_id,is_on,source,username,power_w,occurred_at",
+                    "select": "device_id,is_on,source,username,power_w,occurred_at,is_simulated",
                     "device_id": in_list(allowed), "order": "occurred_at.desc", "limit": str(LIMIT)})
             commands = db.select("command_logs", own({
                 "select": "device_id,source,username,arguments,verdict,success,error_message,received_at",

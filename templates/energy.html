@@ -10,9 +10,13 @@
 
 <div class="d-flex gap-2 mb-3">
     {% for key, label in periods.items() %}
-    <a class="btn btn-sm {{ 'btn-accent' if key == days else 'btn-outline-secondary' }}" href="{{ url_for('energy', days=key) }}">{{ label }}</a>
+    <a class="btn btn-sm {{ 'btn-accent' if key == days else 'btn-outline-secondary' }}" href="{{ url_for('energy', days=key, sim=1 if sim else None) }}">{{ label }}</a>
     {% endfor %}
+    <a class="btn btn-sm ms-auto {{ 'btn-warning' if sim else 'btn-outline-secondary' }}" href="{{ url_for('energy', days=days, sim=None if sim else 1) }}">
+        {{ 'Quay lại dữ liệu thật' if sim else 'Xem dữ liệu chạy thử' }}
+    </a>
 </div>
+{% if sim %}<div class="alert alert-warning py-2">Đang xem <strong>dữ liệu chạy thử (mô phỏng)</strong>, không phải số liệu thật.</div>{% endif %}
 
 <div class="row g-3 mb-3">
     <div class="col-sm-6">

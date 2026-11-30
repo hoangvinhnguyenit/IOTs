@@ -19,7 +19,7 @@
                     <td class="mono text-nowrap">{{ e.occurred_at|vn_time }}</td>
                     <td class="text-nowrap">{{ names.get(e.device_id, e.device_id) }}</td>
                     <td><span class="badge {{ 'text-bg-warning' if e.is_on else 'text-bg-secondary' }}">{{ 'Bật' if e.is_on else 'Tắt' }}</span></td>
-                    <td class="text-nowrap">{{ sources.get(e.source, e.source) }}</td>
+                    <td class="text-nowrap">{{ 'Chạy thử (mô phỏng)' if e.is_simulated else sources.get(e.source, e.source) }}</td>
                     <td>{{ e.username or '—' }}</td>
                     <td class="mono">{{ e.power_w }}</td>
                 </tr>
