@@ -6,7 +6,7 @@ from setup import OPENAI_API_KEY
 
 
 #retries = len(GEMINI_KEYS)-1
-def generate_Content(prompt:str, attchment=None, allowed=()) -> dict:
+def generate_Content(prompt:str, attchment=None, allowed=(), ctx=None, devices=()) -> dict:
     client = openai.OpenAI(api_key=OPENAI_API_KEY)
     model = "gpt-4o-mini"  # Use GPT-4o-mini for multimodal support
 
@@ -41,6 +41,9 @@ Bắt đầu từ bây giờ, hãy là một trợ lý AI toàn diện và thôn
             "type": "image_url",
             "image_url": {"url": f"data:image/jpeg;base64,{attchment}"}
         })
+    if devices:
+        listing = ", ".join(f"led={d['id']} là {d['name']}" for d in devices)
+        messages.append({"role": "system", "content": f"Thiết bị hiện có: {listing}."})
     messages.append({"role": "user", "content": user_content})
 
     tools = get_func_declaration_tool()
@@ -54,14 +57,21 @@ Bắt đầu từ bây giờ, hãy là một trợ lý AI toàn diện và thôn
             tool_choice="auto"
         )
         message = response.choices[0].message
+        usage = getattr(response, "usage", None)
+        ctx.usage = {"model": model,
+                     "prompt_tokens": getattr(usage, "prompt_tokens", None),
+                     "completion_tokens": getattr(usage, "completion_tokens", None)}
+        ctx.llm_done()
         if message.tool_calls:
+            replies = []
             for tool_call in message.tool_calls:
                 function_name = tool_call.function.name
                 try:
                     function_args = json.loads(tool_call.function.arguments or "{}")
-                    func_response = callback_func(function_name, function_args, allowed)
+                    func_response = callback_func(function_name, function_args, allowed, ctx)
                     if func_response["content"]:
-                        model_response["message"] = func_response.get("content", "Tôi là ChatBot")
+                        replies.append(func_response["content"])
+                        model_response["message"] = "\n\n".join(replies)
                     if func_response["image"]:
                         model_response["image"] = func_response.get("image", None)
                 except Exception as e:

@@ -12,13 +12,42 @@ from setup import OPENAI_API_KEY
 from .auth import security as sec
 from .auth.store import create_store
 from .bot import generate_Content
-from .devices import DEVICE_IDS, DEVICES
-from .services.call_esp8266 import get_sensor_data, get_status, light_control
+from .db import create_db
+from .devices import device_ids, list_devices
+from .pages import register_pages
+from .records import Recorder, now
+from .services.call_esp8266 import get_sensor_data, get_status
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 
-def create_app(store=None):
+class ChatContext:
+    """Một lượt chat: điều khiển thiết bị và ghi lại kèm tin nhắn gốc."""
+
+    def __init__(self, recorder, username, source, message_id):
+        self.recorder, self.username, self.source = recorder, username, source
+        self.message_id = message_id
+        self.received_at = now()
+        self.llm_done_at = None
+        self.usage = {}
+
+    def llm_done(self):
+        self.llm_done_at = now()
+
+    def control(self, led, action):
+        return self.recorder.control(led, action, self.source, self.username, self.message_id,
+                                     self.llm_done_at, self.received_at)
+
+    def rejected(self, verdict, args, message, **kwargs):
+        self.recorder.rejected(self.source, self.username, verdict, args, message,
+                               message_id=self.message_id, **kwargs)
+
+    def sensor(self, data):
+        self.recorder.sensor(data)
+        return data
+
+
+def create_app(store=None, db=None):
     app = Flask(__name__, template_folder=os.path.join(ROOT, "templates"),
                 static_folder=os.path.join(ROOT, "static"))
     app.logger.setLevel(logging.INFO)
@@ -34,6 +63,9 @@ def create_app(store=None):
         PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
     )
     store = store or create_store()
+    db = db or create_db()
+    app.config["DB"] = db
+    recorder = Recorder(db)
     readonly = getattr(store, "readonly", False)
     READONLY_MSG = "Chế độ tạm: chưa kết nối Supabase nên không lưu được tài khoản."
 
@@ -55,7 +87,7 @@ def create_app(store=None):
     @app.context_processor
     def inject():
         return {"user": g.get("user"), "csrf_token": sec.csrf_token,
-                "devices": DEVICES, "roles": sec.ROLES,
+                "devices": list_devices(), "roles": sec.ROLES,
                 "allowed": sec.allowed_devices(g.get("user"))}
 
     # ---------- Đăng nhập ----------
@@ -146,7 +178,7 @@ def create_app(store=None):
             target["active"] = request.form.get("active") == "on"
         if target["role"] != "admin":
             chosen = request.form.getlist("devices")
-            target["devices"] = [d for d in DEVICE_IDS if d in chosen]
+            target["devices"] = [d for d in device_ids() if d in chosen]
         if password:
             target["password_hash"] = sec.new_user(username, password)["password_hash"]
         store.put(target)
@@ -163,11 +195,14 @@ def create_app(store=None):
     @app.route("/toggle_led<led>", methods=["POST"])
     @sec.login_required
     def toggle_led(led):
-        if led not in DEVICE_IDS:
+        if led not in device_ids():
             abort(404)
+        username = g.user["username"]
         if led not in sec.allowed_devices(g.user):
-            return jsonify({"message": f"Bạn không có quyền điều khiển đèn {led}."}), 403
-        return device_reply(light_control(status="toggle", led=led))
+            recorder.rejected("web", username, "denied", {"status": "toggle", "led": led},
+                              "Không có quyền", device_id=led)
+            return jsonify({"message": "Bạn không có quyền điều khiển thiết bị này."}), 403
+        return device_reply(recorder.control(led, "toggle", "web", username))
 
     @app.route("/control_all", methods=["POST"])
     @sec.login_required
@@ -177,7 +212,7 @@ def create_app(store=None):
         if not leds:
             return jsonify({"message": "Bạn không có quyền điều khiển thiết bị nào."}), 403
         for led in leds:
-            result = light_control(status=action, led=led)
+            result = recorder.control(led, action, "web", g.user["username"])
             if result["content"].startswith("Lỗi"):
                 break
         return device_reply(result)
@@ -185,12 +220,15 @@ def create_app(store=None):
     @app.route("/get_status")
     @sec.login_required
     def device_status():
-        return jsonify(get_status())
+        status = get_status()
+        recorder.sync_status(status, device_ids())
+        return jsonify(status)
 
     @app.route("/esp_sensor")
     @sec.login_required
     def esp_sensor():
         sensor = get_sensor_data()
+        recorder.sensor(sensor)
         return jsonify({"temperature": sensor.get("temperature"),
                         "humidity": sensor.get("humidity"),
                         "message": sensor.get("content")})
@@ -200,9 +238,24 @@ def create_app(store=None):
     @sec.login_required
     def bot():
         req = request.get_json(silent=True) or {}
-        response = generate_Content(prompt=req.get("message"),
-                                    attchment=req.get("attchment"),
-                                    allowed=sec.allowed_devices(g.user))
+        prompt = str(req.get("message") or "")
+        input_type = "voice" if req.get("input_type") == "voice" else "text"
+        username = g.user["username"]
+
+        chat_id = recorder.chat_session(username, session.get("chat_id"), prompt)
+        message_id = recorder.message(chat_id, "user", prompt, input_type)
+        if message_id is None and session.get("chat_id"):
+            # Phiên chat đã bị xóa trong CSDL: tạo phiên mới.
+            chat_id = recorder.chat_session(username, None, prompt)
+            message_id = recorder.message(chat_id, "user", prompt, input_type)
+        if chat_id:
+            session["chat_id"] = chat_id
+
+        ctx = ChatContext(recorder, username, f"chat_{input_type}", message_id)
+        response = generate_Content(prompt=prompt, attchment=req.get("attchment"),
+                                    allowed=sec.allowed_devices(g.user), ctx=ctx,
+                                    devices=list_devices())
+        recorder.message(chat_id, "assistant", response.get("message") or "", input_type, ctx.usage)
         return jsonify({"model": response})
 
     @app.route("/tts", methods=["POST"])
@@ -220,4 +273,5 @@ def create_app(store=None):
             app.logger.exception("TTS generation failed")
             return jsonify({"error": "Không tạo được giọng nói."}), 500
 
+    register_pages(app, store)
     return app

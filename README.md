@@ -100,6 +100,12 @@ Chạy máy cá nhân hoặc Docker: tài khoản lưu ở `data/users.json`.
 Vercel chưa có Supabase (chế độ tạm): chỉ đặt `SECRET_KEY`, `ADMIN_USERNAME`,
 `ADMIN_PASSWORD` rồi Redeploy. Chỉ có một tài khoản admin, không thêm/sửa được.
 
-Deploy Vercel đầy đủ: chạy `supabase/schema.sql` trong Supabase SQL Editor, rồi đặt
-`SECRET_KEY`, `ADMIN_PASSWORD`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` trong
-Environment Variables. Không đưa service key vào mã nguồn hoặc trình duyệt.
+## Kết nối Supabase
+
+1. Supabase > **SQL Editor**: chạy toàn bộ `supabase/schema.sql`.
+2. Lấy **Project URL** (`https://<mã-dự-án>.supabase.co`) và **Secret key**
+   (Project Settings > API Keys; `sb_secret_...` hoặc `service_role` cũ).
+3. Đặt `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SECRET_KEY`, `ADMIN_USERNAME`,
+   `ADMIN_PASSWORD` trong `.env` (máy cá nhân) hoặc Environment Variables (Vercel), rồi deploy lại.
+
+Không đưa Secret key vào mã nguồn hoặc trình duyệt.

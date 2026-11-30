@@ -1,0 +1,57 @@
+{% extends "layout.html" %}
+{% block title %}Lịch sử{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <h1>Lịch sử điều khiển</h1>
+    <p>{{ limit }} dòng mới nhất, giờ Việt Nam. Lệnh điều khiển: thành viên chỉ thấy lệnh của mình.</p>
+</div>
+{% include "_notice.html" %}
+
+<div class="panel mb-3">
+    <div class="panel-title">Bật / tắt thiết bị</div>
+    <div class="table-responsive">
+        <table class="table matrix">
+            <thead><tr><th>Thời gian</th><th>Thiết bị</th><th>Trạng thái</th><th>Nguồn</th><th>Người dùng</th><th>Công suất (W)</th></tr></thead>
+            <tbody>
+                {% for e in events %}
+                <tr>
+                    <td class="mono text-nowrap">{{ e.occurred_at|vn_time }}</td>
+                    <td class="text-nowrap">{{ names.get(e.device_id, e.device_id) }}</td>
+                    <td><span class="badge {{ 'text-bg-warning' if e.is_on else 'text-bg-secondary' }}">{{ 'Bật' if e.is_on else 'Tắt' }}</span></td>
+                    <td class="text-nowrap">{{ sources.get(e.source, e.source) }}</td>
+                    <td>{{ e.username or '—' }}</td>
+                    <td class="mono">{{ e.power_w }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="muted">Chưa có sự kiện nào.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-title">Lệnh điều khiển (kể cả lệnh bị chặn hoặc lỗi)</div>
+    <div class="table-responsive">
+        <table class="table matrix">
+            <thead><tr><th>Thời gian</th><th>Người dùng</th><th>Nguồn</th><th>Thiết bị</th><th>Lệnh</th><th>Kiểm soát</th><th>Kết quả</th></tr></thead>
+            <tbody>
+                {% for c in commands %}
+                <tr>
+                    <td class="mono text-nowrap">{{ c.received_at|vn_time }}</td>
+                    <td>{{ c.username or '—' }}</td>
+                    <td class="text-nowrap">{{ sources.get(c.source, c.source) }}</td>
+                    <td class="text-nowrap">{{ names.get(c.device_id, c.device_id or '—') }}</td>
+                    <td>{{ (c.arguments or {}).get('status', '—') }}</td>
+                    <td class="text-nowrap">{{ verdicts.get(c.verdict, c.verdict) }}</td>
+                    <td>{% if c.success %}Thành công{% else %}<span class="text-danger">{{ c.error_message or 'Thất bại' }}</span>{% endif %}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="muted">Chưa có lệnh nào.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

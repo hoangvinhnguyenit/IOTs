@@ -22,7 +22,7 @@
     </div>
     <div class="col-sm-4">
         <div class="panel readout h-100">
-            <div class="panel-title"><i class="bi bi-lightning-charge"></i> Đèn đang bật</div>
+            <div class="panel-title"><i class="bi bi-lightning-charge"></i> Thiết bị đang bật</div>
             <span class="value mono" id="on-count">--</span><span class="unit">/ {{ devices|length }}</span>
         </div>
     </div>
@@ -33,8 +33,8 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div class="panel-title m-0">Thiết bị</div>
         <div class="d-flex gap-2">
-            <button class="btn btn-sm btn-accent" data-all="on" {{ 'disabled' if not allowed }}>Bật các đèn được phép</button>
-            <button class="btn btn-sm btn-outline-secondary" data-all="off" {{ 'disabled' if not allowed }}>Tắt các đèn được phép</button>
+            <button class="btn btn-sm btn-accent" data-all="on" {{ 'disabled' if not allowed }}>Bật các thiết bị được phép</button>
+            <button class="btn btn-sm btn-outline-secondary" data-all="off" {{ 'disabled' if not allowed }}>Tắt các thiết bị được phép</button>
         </div>
     </div>
     <div class="device-grid">
@@ -66,7 +66,9 @@
                 if (isOn) on++;
                 btn.classList.toggle('is-on', isOn);
                 btn.setAttribute('aria-pressed', isOn);
-                btn.querySelector('i').className = 'bi ' + (isOn ? 'bi-lightbulb-fill' : 'bi-lightbulb');
+                const icon = btn.querySelector('i');
+                if (icon.classList.contains('bi-lightbulb') || icon.classList.contains('bi-lightbulb-fill'))
+                    icon.className = 'bi ' + (isOn ? 'bi-lightbulb-fill' : 'bi-lightbulb');
                 btn.querySelector('.state').textContent = isOn ? 'Đang bật' : value === 'OFF' ? 'Đang tắt' : 'Chưa rõ';
             });
             byId('on-count').textContent = known ? on : '--';

@@ -1,7 +1,7 @@
 {
     "light_control": {
         "name": "light_control",
-        "description": "Tắt/Mở đèn theo yêu cầu dữ liệu đầu vào nếu có yêu cầu khớp. Có thể chỉ định đèn 1, đèn 2, đèn 3, đèn 4, hoặc tất cả (all). Nếu không chỉ định, mặc định là all.",
+        "description": "Tắt/Mở đèn theo yêu cầu dữ liệu đầu vào nếu có yêu cầu khớp. Chỉ định theo mã thiết bị trong danh sách thiết bị hiện có, hoặc tất cả (all). Nếu không chỉ định, mặc định là all.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -11,7 +11,7 @@
                 },
                 "led": {
                     "type": "string",
-                    "description": "Số đèn cần điều khiển (1, 2, 3, 4, hoặc all). Nếu không chỉ định hoặc nói chung chung như 'đèn', mặc định là all."
+                    "description": "Mã thiết bị cần điều khiển, hoặc all. Nếu không chỉ định hoặc nói chung chung như 'đèn', mặc định là all."
                 }
             }
         }

@@ -1,0 +1,33 @@
+{% extends "layout.html" %}
+{% block title %}Lịch sử chat{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <h1>Lịch sử chat</h1>
+    <p>20 phiên gần nhất{{ ' của tất cả người dùng' if user.role == 'admin' else ' của bạn' }}.</p>
+</div>
+{% include "_notice.html" %}
+
+{% for s in sessions %}
+<details class="panel mb-2" {{ 'open' if loop.first }}>
+    <summary>
+        <strong>{{ s.title or 'Hội thoại' }}</strong>
+        <span class="small muted">· {{ s.username or 'đã xóa' }} · {{ s.created_at|vn_time }}</span>
+    </summary>
+    <div class="mt-2">
+        {% for m in s.messages %}
+        <div class="chat-line {{ 'from-user' if m.role == 'user' }}">
+            <div class="small muted">
+                {{ 'Người dùng' if m.role == 'user' else 'Trợ lý' }}
+                {% if m.role == 'user' and m.input_type == 'voice' %}<i class="bi bi-mic" title="Giọng nói"></i>{% endif %}
+                · {{ m.created_at|vn_time }}
+            </div>
+            <div class="chat-text">{{ m.content }}</div>
+        </div>
+        {% endfor %}
+    </div>
+</details>
+{% else %}
+{% if not problem %}<div class="panel muted">Chưa có hội thoại nào.</div>{% endif %}
+{% endfor %}
+{% endblock %}

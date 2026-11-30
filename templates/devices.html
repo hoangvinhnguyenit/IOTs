@@ -1,0 +1,59 @@
+{% extends "layout.html" %}
+{% block title %}Thiết bị{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <h1>Thiết bị và công suất</h1>
+    <p>Nhập công suất ghi trên nhãn. Giá trị mới chỉ áp dụng cho các lần bật/tắt sau này.</p>
+</div>
+{% include "_notice.html" %}
+
+<div class="panel mb-3">
+    <div class="panel-title">Danh sách</div>
+    <div class="table-responsive">
+        <table class="table matrix">
+            <thead><tr><th>Mã</th><th>Tên thiết bị</th><th>Loại</th><th>Công suất (W)</th><th class="center">Đang dùng</th><th></th></tr></thead>
+            <tbody>
+                {% for d in items %}
+                {% set fid = "dev-%d"|format(loop.index) %}
+                <tr>
+                    <td class="mono">
+                        {{ d.id }}
+                        <form id="{{ fid }}" method="post" action="{{ url_for('device_save') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="id" value="{{ d.id }}">
+                        </form>
+                    </td>
+                    <td><input class="form-control form-control-sm" style="min-width:9rem" name="name" form="{{ fid }}" value="{{ d.name }}" required aria-label="Tên"></td>
+                    <td>
+                        <select class="form-select form-select-sm" style="min-width:6rem" name="type" form="{{ fid }}" aria-label="Loại">
+                            {% for key, label in types.items() %}<option value="{{ key }}" {{ 'selected' if d.type == key }}>{{ label }}</option>{% endfor %}
+                        </select>
+                    </td>
+                    <td><input class="form-control form-control-sm" style="min-width:6rem" type="number" step="0.01" min="0" name="rated_power_w" form="{{ fid }}" value="{{ d.rated_power_w }}" required aria-label="Công suất"></td>
+                    <td class="center"><input class="form-check-input" type="checkbox" name="is_active" form="{{ fid }}" {{ 'checked' if d.is_active }} aria-label="Đang dùng"></td>
+                    <td><button class="btn btn-sm btn-accent" form="{{ fid }}" name="action" value="save">Lưu</button></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-title">Thêm thiết bị</div>
+    <form method="post" action="{{ url_for('device_save') }}" class="row g-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-md-2"><label class="form-label" for="d-id">Mã</label><input class="form-control" id="d-id" name="id" required maxlength="16" placeholder="5"></div>
+        <div class="col-md-4"><label class="form-label" for="d-name">Tên</label><input class="form-control" id="d-name" name="name" required></div>
+        <div class="col-md-3"><label class="form-label" for="d-type">Loại</label>
+            <select class="form-select" id="d-type" name="type">{% for key, label in types.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+        </div>
+        <div class="col-md-3"><label class="form-label" for="d-power">Công suất (W)</label><input class="form-control" id="d-power" type="number" step="0.01" min="0" name="rated_power_w" required></div>
+        <div class="col-12">
+            <button class="btn btn-accent" name="action" value="create">Thêm</button>
+            <span class="small muted ms-2">Firmware ESP32 cần hỗ trợ đường dẫn /led&lt;mã&gt;/on, off, toggle. Lệnh "tất cả" cũng gửi theo từng mã.</span>
+        </div>
+    </form>
+</div>
+{% endblock %}

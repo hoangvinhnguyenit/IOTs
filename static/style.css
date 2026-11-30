@@ -332,3 +332,11 @@ form.show-send-btn .more-options-icon {
     #voice-response-toggle { min-width: 0 !important; }
     #voice-response-toggle > span:not(.send-btn):not(#voice-response-status) { display: none; }
 }
+
+/* ==================== THỐNG KÊ VÀ LỊCH SỬ ==================== */
+.bar-row { display: grid; grid-template-columns: 3.5rem 1fr 5rem; align-items: center; gap: .6rem; margin-bottom: .35rem; }
+.bar-track { background: var(--accent-soft); border-radius: 4px; height: .8rem; overflow: hidden; }
+.bar-fill { display: block; height: 100%; background: var(--accent); }
+.chat-line { border-left: 3px solid var(--line); padding: .25rem .75rem; margin-bottom: .5rem; }
+.chat-line.from-user { border-left-color: var(--accent); }
+.chat-text { white-space: pre-wrap; overflow-wrap: anywhere; }

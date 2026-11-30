@@ -11,6 +11,8 @@ import threading
 
 import requests
 
+from ..db import auth_headers, config
+
 
 class JsonStore:
     def __init__(self, path):
@@ -52,7 +54,7 @@ class JsonStore:
 class SupabaseStore:
     def __init__(self, url, key):
         self.url = url.rstrip("/") + "/rest/v1/app_users"
-        self.headers = {"apikey": key, "Authorization": f"Bearer {key}"}
+        self.headers = auth_headers(key)
 
     def _request(self, method, params=None, **kwargs):
         headers = {**self.headers, **kwargs.pop("headers", {})}
@@ -104,10 +106,9 @@ class EnvAdminStore:
 
 
 def create_store():
-    url = os.getenv("SUPABASE_URL")
-    key = os.getenv("SUPABASE_SERVICE_KEY")
-    if url and key:
-        return SupabaseStore(url, key)
+    cfg = config()
+    if cfg:
+        return SupabaseStore(*cfg)
     if os.getenv("VERCEL"):
         return EnvAdminStore()
     default = os.path.join(os.path.dirname(__file__), "..", "..", "data", "users.json")

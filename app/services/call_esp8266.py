@@ -1,6 +1,7 @@
 import requests
 import time
 import os
+import re
 
 ESP8266_HOST = os.getenv("ESP8266_HOST", "10.206.193.211")
 
@@ -49,11 +50,14 @@ def light_control(status=None, led="all"):
             "image": []
         }
 
-    valid_leds = ["1", "2", "3", "4"]
-    if led not in valid_leds and led != "all":
-        led = "all"
+    # Mã lạ bị từ chối, không được hiểu thành "tất cả".
+    if led != "all" and not re.fullmatch(r"[a-z0-9_-]{1,16}", led):
+        return {
+            "content": f"Lỗi: mã thiết bị không hợp lệ: {led}",
+            "image": []
+        }
 
-    leds = valid_leds if led == "all" else [led]
+    leds = ["1", "2", "3", "4"] if led == "all" else [led]
 
     result = {}
 
@@ -64,6 +68,12 @@ def light_control(status=None, led="all"):
         if isinstance(response, str):
             return {
                 "content": f"Lỗi ESP: {response}",
+                "image": []
+            }
+
+        if response.status_code != 200:
+            return {
+                "content": f"Lỗi ESP: HTTP {response.status_code}",
                 "image": []
             }
 

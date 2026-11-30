@@ -7,7 +7,7 @@ from functools import wraps
 from flask import abort, g, jsonify, redirect, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from ..devices import DEVICE_IDS
+from ..devices import device_ids
 
 ROLES = {"admin": "Quản trị viên", "member": "Thành viên"}
 USERNAME_RE = re.compile(r"^[a-z0-9_.-]{3,32}$")
@@ -19,7 +19,7 @@ def new_user(username, password, role="member", devices=()):
         "username": username,
         "password_hash": generate_password_hash(password, method="pbkdf2:sha256"),
         "role": role if role in ROLES else "member",
-        "devices": [d for d in DEVICE_IDS if d in devices],
+        "devices": [d for d in device_ids() if d in devices],
         "active": True,
     }
 
@@ -41,8 +41,8 @@ def allowed_devices(user):
     if not user or not user.get("active"):
         return []
     if user["role"] == "admin":
-        return list(DEVICE_IDS)
-    return [d for d in DEVICE_IDS if d in user.get("devices", [])]
+        return device_ids()
+    return [d for d in device_ids() if d in user.get("devices", [])]
 
 
 def session_stamp(user):

@@ -126,7 +126,7 @@ function submitVoiceMessage(passedMessage = null) {
 
     appendMessageBox(message, "user");
     try {
-        sendMessageReq(message);
+        sendMessageReq(message, undefined, voicePromptFromRecognition ? "voice" : "text");
     } catch (err) {
         console.error('[voice] sendMessageReq failed', err);
     }
@@ -262,14 +262,14 @@ function botWriteText(textToWrite) {
     });
 }
 
-function sendMessageReq(userMessage, userAttachment) {
+function sendMessageReq(userMessage, userAttachment, inputType = "text") {
     apiFetch("/bot", {
         method: "POST",
         headers: {
             'Accept': 'application/json',
             'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ message: userMessage, attchment: userAttachment })
+        body: JSON.stringify({ message: userMessage, attchment: userAttachment, input_type: inputType })
     }).then(res => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
@@ -432,5 +432,8 @@ if (voiceBtn && voiceRecognition.isSupported) {
 
 // Câu lệnh gợi ý
 document.querySelectorAll("[data-suggest]").forEach(btn => {
-    btn.addEventListener("click", () => submitVoiceMessage(btn.dataset.suggest));
+    btn.addEventListener("click", () => {
+        voicePromptFromRecognition = false;
+        submitVoiceMessage(btn.dataset.suggest);
+    });
 });
