@@ -83,6 +83,14 @@ def light_control(status=None, led="all"):
         url = f"{base_url()}/led{l}/{status}"
         response = call_esp(url)
 
+        # Firmware không có lệnh toggle: đọc trạng thái rồi gửi on/off.
+        if (status == "toggle" and not isinstance(response, str)
+                and response.status_code == 404):
+            current = get_status().get(f"led{l}")
+            if current in ("ON", "OFF"):
+                action = "off" if current == "ON" else "on"
+                response = call_esp(f"{base_url()}/led{l}/{action}")
+
         if isinstance(response, str):
             return {
                 "content": f"Lỗi ESP: {response}",
