@@ -11,17 +11,35 @@ MAX_RETRY = 3
 session = requests.Session()
 
 
+def base_url():
+    """IP hoặc tên nội bộ dùng http; tên miền (Cloudflare Tunnel) dùng https."""
+    host = ESP8266_HOST.strip().rstrip("/")
+    if "://" in host:
+        return host
+    local = re.fullmatch(r"[0-9.]+(:\d+)?|[^.]+(:\d+)?|.+\.local(:\d+)?", host)
+    return f"{'http' if local else 'https'}://{host}"
+
+
 def call_esp(url):
 
     try:
         headers = {
             "Connection": "close"
         }
+        secure = url.startswith("https://")
+
+        # Cloudflare Access: chỉ gửi token qua https
+        client_id = os.getenv("CF_ACCESS_CLIENT_ID", "").strip()
+        client_secret = os.getenv("CF_ACCESS_CLIENT_SECRET", "").strip()
+        if secure and client_id and client_secret:
+            headers["CF-Access-Client-Id"] = client_id
+            headers["CF-Access-Client-Secret"] = client_secret
 
         return session.get(
             url,
-            timeout=REQUEST_TIMEOUT,
-            headers=headers
+            timeout=(5, 8) if secure else REQUEST_TIMEOUT,
+            headers=headers,
+            allow_redirects=False   # bị chuyển tới trang đăng nhập thì coi là lỗi
         )
 
     except requests.exceptions.Timeout:
@@ -62,7 +80,7 @@ def light_control(status=None, led="all"):
     result = {}
 
     for l in leds:
-        url = f"http://{ESP8266_HOST}/led{l}/{status}"
+        url = f"{base_url()}/led{l}/{status}"
         response = call_esp(url)
 
         if isinstance(response, str):
@@ -86,7 +104,7 @@ def light_control(status=None, led="all"):
 
 
 def get_status():
-    url = f"http://{ESP8266_HOST}/status"
+    url = f"{base_url()}/status"
 
     for attempt in range(MAX_RETRY):
         response = call_esp(url)
@@ -120,7 +138,7 @@ def get_status():
 
 def get_sensor_data():
 
-    url = f"http://{ESP8266_HOST}/sensor"
+    url = f"{base_url()}/sensor"
 
     for attempt in range(MAX_RETRY):
 
