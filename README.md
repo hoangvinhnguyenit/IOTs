@@ -111,3 +111,9 @@ Vercel chưa có Supabase (chế độ tạm): chỉ đặt `SECRET_KEY`, `ADMIN
 Không đưa Secret key vào mã nguồn hoặc trình duyệt.
 
 CSDL tạo trước khi có phân quyền chức năng: chạy thêm `supabase/002_features.sql`.
+
+## Nhiệt độ, độ ẩm
+
+1. Chạy `supabase/003_climate.sql` trong SQL Editor.
+2. Trên máy luôn bật, cùng mạng với ESP32: `python collector.py`.
+3. Trang **Nhiệt độ, độ ẩm** > bật thu dữ liệu và chọn chu kỳ (phút).

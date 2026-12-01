@@ -9,7 +9,7 @@
     <script>
         try { document.documentElement.dataset.bsTheme = localStorage.getItem('theme') || 'light'; } catch (e) { }
     </script>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=20261205">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=20261206">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/stackoverflow-dark.min.css">
     <link rel="shortcut icon" href="{{ url_for('static', filename='images/favicon.ico') }}" type="image/x-icon">
 </head>
@@ -31,6 +31,9 @@
                 {% endif %}
                 {% if "energy" in features %}
                 <a href="{{ url_for('energy') }}" data-tab="energy" class="{{ 'active' if request.endpoint == 'energy' }}"><i class="bi bi-bar-chart"></i> Thống kê điện</a>
+                {% endif %}
+                {% if "climate" in features %}
+                <a href="{{ url_for('climate') }}" data-tab="climate" class="{{ 'active' if request.endpoint == 'climate' }}"><i class="bi bi-thermometer-half"></i> Nhiệt độ, độ ẩm</a>
                 {% endif %}
                 {% if "history" in features %}
                 <a href="{{ url_for('history') }}" data-tab="history" class="{{ 'active' if request.endpoint == 'history' }}"><i class="bi bi-clock-history"></i> Lịch sử</a>

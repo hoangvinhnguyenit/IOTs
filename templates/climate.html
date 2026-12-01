@@ -1,0 +1,117 @@
+{% extends "layout.html" %}
+{% from "_pager.html" import pager with context %}
+{% block title %}Nhiệt độ, độ ẩm{% endblock %}
+
+{% block content %}
+{% macro num(v) %}{{ ("%.1f"|format(v))|replace(".", ",") }}{% endmacro %}
+<div class="page-head">
+    <h1>Nhiệt độ, độ ẩm</h1>
+    <p>{{ 'Trung bình theo giờ' if hourly else 'Trung bình theo ngày' }}, từ {{ first.strftime('%d/%m/%Y') }} đến {{ last.strftime('%d/%m/%Y') }} (giờ Việt Nam).</p>
+</div>
+{% include "_notice.html" %}
+
+<div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+    <form method="get" action="{{ url_for('climate') }}" class="d-flex flex-wrap align-items-end gap-2">
+        {% if sim %}<input type="hidden" name="sim" value="1">{% endif %}
+        <label class="small">Từ ngày
+            <input type="date" class="form-control form-control-sm" name="from" value="{{ first.isoformat() }}" max="{{ today.isoformat() }}" required>
+        </label>
+        <label class="small">Đến ngày
+            <input type="date" class="form-control form-control-sm" name="to" value="{{ last.isoformat() }}" max="{{ today.isoformat() }}" required>
+        </label>
+        <button class="btn btn-sm btn-accent"><i class="bi bi-search"></i> Xem</button>
+    </form>
+    <a class="btn btn-sm ms-auto {{ 'btn-warning' if sim else 'btn-outline-secondary' }}"
+       href="{{ url_for('climate', sim=None if sim else 1, **{'from': first.isoformat(), 'to': last.isoformat()}) }}">
+        {{ 'Quay lại dữ liệu thật' if sim else 'Xem dữ liệu chạy thử' }}
+    </a>
+</div>
+{% if sim %}<div class="alert alert-warning py-2">Đang xem <strong>dữ liệu chạy thử (mô phỏng)</strong>, không phải số đo thật.</div>{% endif %}
+
+{% if settings %}
+<div class="panel mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div class="panel-title mb-0"><i class="bi bi-arrow-repeat"></i> Thu dữ liệu định kỳ</div>
+        <div class="d-flex gap-2">
+            <span class="badge {{ 'text-bg-success' if settings.enabled else 'text-bg-secondary' }}">{{ 'Đang bật' if settings.enabled else 'Đang tắt' }}</span>
+            <span class="badge {{ 'text-bg-success' if settings.alive else 'text-bg-danger' }}">{{ 'Bộ thu đang chạy' if settings.alive else 'Bộ thu chưa chạy' }}</span>
+        </div>
+    </div>
+    {% if user.role == "admin" %}
+    <form method="post" action="{{ url_for('climate_collector') }}" class="d-flex flex-wrap align-items-end gap-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="small">Chu kỳ (phút)
+            <input type="number" class="form-control form-control-sm" name="interval_minutes" min="1" max="1440" value="{{ settings.interval_minutes }}" list="intervals" required>
+            <datalist id="intervals">{% for m in [1, 5, 10, 15, 30, 60] %}<option value="{{ m }}">{% endfor %}</datalist>
+        </label>
+        <button class="btn btn-sm btn-outline-secondary" name="action" value="save">Lưu chu kỳ</button>
+        {% if settings.enabled %}
+        <button class="btn btn-sm btn-danger" name="action" value="off"><i class="bi bi-stop-fill"></i> Tắt thu dữ liệu</button>
+        {% else %}
+        <button class="btn btn-sm btn-success" name="action" value="on"><i class="bi bi-play-fill"></i> Bật thu dữ liệu</button>
+        {% endif %}
+    </form>
+    {% else %}
+    <p class="mb-0">Chu kỳ {{ settings.interval_minutes }} phút. Chỉ quản trị viên được thay đổi.</p>
+    {% endif %}
+    {% if not settings.alive %}
+    <p class="small text-danger mb-0 mt-2">Cần chạy <code>python collector.py</code> trên máy cùng mạng với ESP32 thì mới thu được dữ liệu.</p>
+    {% endif %}
+    {% if settings.enabled and settings.last_error %}
+    <p class="small text-danger mb-0 mt-2">Lần đọc gần nhất bị lỗi: {{ settings.last_error }}</p>
+    {% endif %}
+</div>
+{% endif %}
+
+{% for key, label, unit, color in metrics %}
+{% set c = charts.get(key) %}
+<div class="panel mb-3">
+    <div class="panel-title"><i class="bi {{ 'bi-thermometer-half' if key == 'temp' else 'bi-droplet-half' }}" style="color: {{ color }}"></i> {{ label }} ({{ unit }})</div>
+    {% if c %}
+    <div class="chart-stats">
+        <span>Trung bình <strong>{{ num(c.avg) }}</strong> {{ unit }}</span>
+        <span>Thấp nhất <strong>{{ num(c.min) }}</strong> {{ unit }}</span>
+        <span>Cao nhất <strong>{{ num(c.max) }}</strong> {{ unit }}</span>
+    </div>
+    <div class="line-chart">
+        <div class="chart-axis mono">{% for v in c.axis %}<span>{{ num(v) }}</span>{% endfor %}</div>
+        <div class="line-body">
+            <svg viewBox="0 0 1000 300" preserveAspectRatio="none" role="img" aria-label="Biểu đồ {{ label }}">
+                {% for gy in [0, 150, 300] %}<line x1="0" x2="1000" y1="{{ gy }}" y2="{{ gy }}" class="grid"/>{% endfor %}
+                {% for band in c.bands %}<polygon points="{{ band }}" fill="{{ color }}" opacity=".15"/>{% endfor %}
+                {% for line in c.lines %}<polyline points="{{ line }}" stroke="{{ color }}" class="trend"/>{% endfor %}
+                {% for dx, dy in c.dots %}<path d="M{{ dx }} {{ dy }}h0.01" stroke="{{ color }}" class="dot"/>{% endfor %}
+                {% for t in c.tips %}<rect x="{{ t.x - c.width / 2 }}" y="0" width="{{ c.width }}" height="300" class="hover"><title>{{ t.text|replace('.', ',') }} {{ unit }}</title></rect>{% endfor %}
+            </svg>
+            <div class="line-marks mono">{% for m in c.marks %}<span>{{ m }}</span>{% endfor %}</div>
+        </div>
+    </div>
+    <p class="small muted mb-0 mt-1">Đường: giá trị trung bình. Vùng mờ: từ thấp nhất đến cao nhất.</p>
+    {% else %}
+    <p class="muted mb-0">Chưa có dữ liệu trong khoảng này.</p>
+    {% endif %}
+</div>
+{% endfor %}
+
+<div class="panel" id="chi-tiet">
+    <div class="panel-title">Chi tiết (mới nhất trước)</div>
+    <div class="table-responsive">
+        <table class="table table-sm matrix">
+            <thead><tr><th>{{ 'Giờ' if hourly else 'Ngày' }}</th><th class="text-end">Nhiệt độ (°C)</th><th class="text-end">Độ ẩm (%)</th><th class="text-end">Số mẫu</th></tr></thead>
+            <tbody>
+                {% for moment, p in rows %}
+                <tr>
+                    <td class="mono text-nowrap">{{ moment.strftime('%d/%m/%Y %H:00' if hourly else '%d/%m/%Y') }}</td>
+                    <td class="mono text-end">{{ num(p.temp.avg) if p.temp.n else '—' }}</td>
+                    <td class="mono text-end">{{ num(p.hum.avg) if p.hum.n else '—' }}</td>
+                    <td class="mono text-end">{{ [p.temp.n, p.hum.n]|max }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="muted">Chưa có dữ liệu.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ pager('page', page_no, page_no < pages, 'chi-tiet', pages) }}
+</div>
+{% endblock %}

@@ -401,3 +401,16 @@ form.show-send-btn .more-options-icon {
     .dev-row { grid-template-columns: 1fr auto; gap: .25rem .75rem; }
     .dev-track { order: 3; grid-column: 1 / -1; }
 }
+
+/* ==================== BIỂU ĐỒ ĐƯỜNG (NHIỆT ĐỘ, ĐỘ ẨM) ==================== */
+.line-chart { display: flex; gap: .5rem; }
+.line-body { flex: 1; min-width: 0; }
+.line-body svg { display: block; width: 100%; height: 14rem; overflow: visible; }
+.line-body .grid { stroke: var(--line); vector-effect: non-scaling-stroke; }
+.line-body .trend { fill: none; stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.line-body .dot { stroke-width: 7; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.line-body .hover { fill: transparent; }
+.line-body .hover:hover { fill: rgba(255, 183, 3, .2); }
+.line-marks { display: flex; justify-content: space-between; font-size: .7rem; opacity: .8; padding-top: .3rem; }
+.site-header .tabs a[data-tab="climate"] i { color: #ff9f80; }
+@media (max-width: 576px) { .line-marks span:nth-child(2), .line-marks span:nth-child(5) { display: none; } }

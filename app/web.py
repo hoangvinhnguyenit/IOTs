@@ -13,6 +13,7 @@ from setup import OPENAI_API_KEY
 from .auth import security as sec
 from .auth.store import create_store
 from .bot import generate_Content
+from .climate import register_climate
 from .db import create_db
 from .devices import device_ids, list_devices
 from .pages import register_pages
@@ -307,4 +308,5 @@ def create_app(store=None, db=None):
             return jsonify({"error": "Không tạo được giọng nói."}), 500
 
     register_pages(app, store)
+    register_climate(app)
     return app

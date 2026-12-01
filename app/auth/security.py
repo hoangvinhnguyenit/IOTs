@@ -18,11 +18,12 @@ FEATURES = {
     "dashboard": ("Bảng điều khiển", "dashboard"),
     "assistant": ("Trợ lý AI", "home"),
     "energy": ("Thống kê điện", "energy"),
+    "climate": ("Nhiệt độ, độ ẩm", "climate"),
     "history": ("Lịch sử", "history"),
     "chats": ("Lịch sử chat", "chats"),
     "devices": ("Thiết bị", "device_list"),
 }
-DEFAULT_FEATURES = ["dashboard", "assistant", "energy", "history", "chats"]
+DEFAULT_FEATURES = ["dashboard", "assistant", "energy", "climate", "history", "chats"]
 
 
 def new_user(username, password, role="member", devices=()):
