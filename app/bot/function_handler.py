@@ -1,9 +1,24 @@
-from ..devices import device_ids
-from ..services.call_esp8266 import get_sensor_data
+from ..devices import device_ids, list_devices
+from ..services.call_esp8266 import get_sensor_data, get_status
 
 
 def _reply(text):
     return {"content": text, "image": []}
+
+
+def _device_status():
+    status = get_status()
+    groups = {"ON": [], "OFF": [], None: []}
+    for device in list_devices():
+        value = status.get(f"led{device['id']}")
+        groups[value if value in ("ON", "OFF") else None].append(device["name"])
+    if not groups["ON"] and not groups["OFF"]:
+        return _reply("Không đọc được trạng thái thiết bị từ ESP32.")
+    lines = [f"Đang bật: {', '.join(groups['ON']) or 'không có'}.",
+             f"Đang tắt: {', '.join(groups['OFF']) or 'không có'}."]
+    if groups[None]:
+        lines.append(f"Chưa rõ: {', '.join(groups[None])}.")
+    return _reply("\n\n".join(lines))
 
 
 def callback_func(target: str, args: dict = None, allowed=(), ctx=None):
@@ -11,6 +26,9 @@ def callback_func(target: str, args: dict = None, allowed=(), ctx=None):
 
     ctx: đối tượng ghi lịch sử và điều khiển thiết bị (xem app/web.py)."""
     args = args or {}
+
+    if target == "get_device_status":
+        return _device_status()
 
     if target == "get_sensor_data":
         return ctx.sensor(get_sensor_data())

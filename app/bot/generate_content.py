@@ -23,6 +23,10 @@ def generate_Content(prompt:str, attchment=None, allowed=(), ctx=None, devices=(
 **Hướng dẫn đặc biệt cho điều khiển đèn:**
 * Khi người dùng yêu cầu "tắt đèn" hoặc "mở đèn" mà không chỉ định số đèn cụ thể (như đèn 1 hay đèn 2), hãy gọi hàm light_control với tham số led="all" để tắt/mở tất cả đèn.
 * Nếu chỉ định rõ ràng như "tắt đèn 1" hoặc "mở đèn 2", hãy sử dụng led="1" hoặc led="2" tương ứng.
+**Câu hỏi khác với mệnh lệnh:**
+* Khi người dùng HỎI về trạng thái (ví dụ "đèn nào đang mở", "đèn 2 tắt chưa"), hãy gọi get_device_status(). Tuyệt đối không gọi light_control cho câu hỏi.
+* Chỉ gọi light_control khi người dùng ra lệnh bật, mở hoặc tắt.
+* Một câu có nhiều câu hỏi (ví dụ trạng thái đèn và nhiệt độ) thì gọi đủ get_device_status() và get_sensor_data().
 **Hướng dẫn đặc biệt cho cảm biến nhiệt độ/độ ẩm:**
 * Khi người dùng hỏi "nhiệt độ bao nhiêu?", "độ ẩm bao nhiêu?", "thời tiết như thế nào?", hoặc các câu hỏi tương tự, hãy gọi hàm get_sensor_data() để lấy dữ liệu thực tế từ ESP32.
 * Trả lời với dữ liệu nhiệt độ và độ ẩm hiện tại theo định dạng dễ đọc, ví dụ: "Nhiệt độ hiện tại là 28°C, độ ẩm là 65%".

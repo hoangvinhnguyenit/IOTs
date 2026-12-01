@@ -1,19 +1,29 @@
 {
     "light_control": {
         "name": "light_control",
-        "description": "Tắt/Mở đèn theo yêu cầu dữ liệu đầu vào nếu có yêu cầu khớp. Chỉ định theo mã thiết bị trong danh sách thiết bị hiện có, hoặc tất cả (all). Nếu không chỉ định, mặc định là all.",
+        "description": "Tắt/Mở đèn. CHỈ gọi khi người dùng ra lệnh rõ ràng (bật, mở, tắt...). KHÔNG gọi khi người dùng đang hỏi về trạng thái, ví dụ 'đèn nào đang mở'. Chỉ định theo mã thiết bị trong danh sách thiết bị hiện có, hoặc tất cả (all). Nếu không chỉ định, mặc định là all.",
         "parameters": {
             "type": "object",
             "properties": {
                 "status": {
                     "type": "string",
-                    "description": "Đây là trạng thái đèn mà đầu vào yêu cầu (chỉ ràng buộc trong ON hay OFF), nếu là dữ liệu khác thì hãy truyền vào hàm là OFF"
+                    "enum": ["on", "off", "toggle"],
+                    "description": "Thao tác người dùng ra lệnh: on (bật), off (tắt), toggle (đảo trạng thái)."
                 },
                 "led": {
                     "type": "string",
                     "description": "Mã thiết bị cần điều khiển, hoặc all. Nếu không chỉ định hoặc nói chung chung như 'đèn', mặc định là all."
                 }
-            }
+            },
+            "required": ["status"]
+        }
+    },
+    "get_device_status": {
+        "name": "get_device_status",
+        "description": "Đọc trạng thái đang bật hay tắt của các thiết bị từ ESP32, không thay đổi gì. Sử dụng khi người dùng hỏi, ví dụ 'đèn nào đang mở', 'đèn 1 đã tắt chưa'.",
+        "parameters": {
+            "type": "object",
+            "properties": {}
         }
     },
     "get_sensor_data": {
