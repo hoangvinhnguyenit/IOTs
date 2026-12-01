@@ -95,7 +95,7 @@ def register_pages(app, store):
             key = r["day"][:7]
             totals[key] = totals.get(key, 0.0) + float(r["energy_kwh"])
         return [{"label": f"{k[5:]}/{k[:4]}", "current": k == today.isoformat()[:7],
-                 **bill(v, date.fromisoformat(k + "-01"))}
+                 **bill(v)}
                 for k, v in sorted(totals.items(), reverse=True)]
 
     # ---------- Thống kê điện ----------

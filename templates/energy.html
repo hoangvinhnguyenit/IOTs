@@ -50,28 +50,36 @@
     <div class="panel-title"><i class="bi bi-cash-coin"></i> Tiền điện ước tính theo tháng</div>
     <div class="table-responsive">
         <table class="table matrix">
-            <thead><tr><th>Tháng</th><th>kWh</th><th>Chưa VAT (đ)</th><th>VAT (đ)</th><th>Thành tiền (đ)</th></tr></thead>
+            <thead><tr><th>Tháng</th><th>kWh</th><th>Chưa VAT (đ)</th><th>VAT (đ)</th><th>Thành tiền (đ)</th><th>Chi tiết</th></tr></thead>
             <tbody>
                 {% for b in bills %}
                 <tr>
-                    <td class="text-nowrap">{{ b.label }}{{ ' (tạm tính)' if b.current }}{{ ' *' if b.estimated }}</td>
-                    <td class="mono">{{ "%.3f"|format(b.kwh) }}</td>
+                    <td class="text-nowrap">{{ b.label }}{{ ' (tạm tính)' if b.current }}</td>
+                    <td class="mono">{{ ("%.3f"|format(b.kwh))|replace(".", ",") }}</td>
                     <td class="mono">{{ b.pre_tax|vnd }}</td>
-                    <td class="mono">{{ b.vat|vnd }} <span class="muted">({{ b.vat_rate }}%)</span></td>
+                    <td class="mono text-nowrap">{{ b.vat|vnd }} <span class="muted">({{ b.vat_rate }}%)</span></td>
                     <td class="mono fw-bold">{{ b.total|vnd }}</td>
+                    <td>
+                        <details>
+                            <summary class="small text-nowrap">Cách tính</summary>
+                            <div class="small text-nowrap mt-1">
+                                {% for l in b.lines %}
+                                <div>Bậc {{ l.tier }}: {{ ("%.3f"|format(l.kwh))|replace(".", ",") }} kWh × {{ l.price|vnd }} = {{ l.amount|vnd }}đ</div>
+                                {% endfor %}
+                                <div>Chưa VAT: {{ b.pre_tax|vnd }}đ</div>
+                                <div>VAT {{ b.vat_rate }}%: {{ b.vat|vnd }}đ</div>
+                                <div class="fw-bold">Thành tiền: {{ b.total|vnd }}đ</div>
+                            </div>
+                        </details>
+                    </td>
                 </tr>
-                {% if b.lines %}
-                <tr><td></td><td colspan="4" class="small muted">
-                    {% for l in b.lines %}Bậc {{ l.tier }}: {{ "%.3f"|format(l.kwh) }} kWh × {{ l.price|vnd }}đ{{ '; ' if not loop.last }}{% endfor %}
-                </td></tr>
-                {% endif %}
                 {% else %}
-                <tr><td colspan="5" class="muted">Chưa có dữ liệu.</td></tr>
+                <tr><td colspan="6" class="muted">Chưa có dữ liệu.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
-    <p class="small muted mb-2">Giá theo QĐ 2892/QĐ-BCT, áp dụng từ 01/11/2026. Tiền luôn tính theo trọn tháng. Chỉ tính các thiết bị bạn được xem, như thể đây là toàn bộ điện của công tơ trong tháng. Dấu *: tháng trước 11/2026, quy đổi theo giá mới.</p>
+    <p class="small muted mb-2">Giá bậc thang theo QĐ 2892/QĐ-BCT, VAT 10%. Tính theo trọn tháng, chỉ gồm các thiết bị bạn được xem.</p>
     <details>
         <summary class="small">Biểu giá bậc thang (chưa VAT)</summary>
         <table class="table table-sm mt-2 mb-0" style="max-width:24rem">
