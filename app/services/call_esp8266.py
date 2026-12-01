@@ -3,7 +3,7 @@ import time
 import os
 import re
 
-ESP8266_HOST = os.getenv("ESP8266_HOST", "10.206.193.211")
+ESP8266_HOST = os.getenv("ESP8266_HOST", "10.191.57.211")
 
 REQUEST_TIMEOUT = (2, 3)
 MAX_RETRY = 3
