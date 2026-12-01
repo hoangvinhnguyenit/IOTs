@@ -31,6 +31,7 @@ def select_page(db, table, params, number, size):
     """Trả về (dòng của trang, còn trang sau không): đọc dư 1 dòng để biết."""
     rows = db.select(table, {**params, "limit": str(size + 1), "offset": str((number - 1) * size)})
     return rows[:size], len(rows) > size
+WEEKDAYS = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"]
 MAX_RANGE = 366  # số ngày tối đa mỗi lần xem
 
 
@@ -148,13 +149,15 @@ def register_pages(app, store):
                 bill_from, bill_to = date(year, month + 1, 1), today
             return {"bills": monthly_bills(db, allowed, sim, bill_from, bill_to),
                     "by_device": [by_device[k] for k in sorted(by_device)], "by_day": dict(days_shown),
+                    "series": [(date.fromisoformat(k), v) for k, v in by_day.items()],
+                    "weekdays": {k: WEEKDAYS[date.fromisoformat(k).weekday()] for k, _ in days_shown},
                     "day_page": number, "day_pages": pages,
                     "total_kwh": sum(d["kwh"] for d in by_device.values()),
                     "total_hours": sum(d["hours"] for d in by_device.values()),
                     "peak": max(by_day.values(), default=0)}
 
         return page("energy.html", load, sim=sim, days=days, periods=PERIODS, note=note,
-                    first=first, last=last, today=today, by_device=[], by_day={}, day_page=1, day_pages=1,
+                    first=first, last=last, today=today, by_device=[], by_day={}, series=[], weekdays={}, day_page=1, day_pages=1,
                     total_kwh=0, total_hours=0, peak=0, bills=[], tiers=TIERS)
 
     # ---------- Lịch sử điều khiển ----------

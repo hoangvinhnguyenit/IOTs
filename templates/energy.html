@@ -116,14 +116,61 @@
 </div>
 
 <div class="panel" id="theo-ngay">
-    <div class="panel-title">Theo ngày (kWh)</div>
-    {% for day, kwh in by_day.items() %}
-    <div class="bar-row">
-        <span class="mono small">{{ day[8:10] }}/{{ day[5:7] }}</span>
-        <span class="bar-track"><span class="bar-fill" style="width: {{ (kwh / peak * 100) if peak else 0 }}%"></span></span>
-        <span class="mono small text-end">{{ "%.4f"|format(kwh) }}</span>
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+        <div class="panel-title mb-0"><i class="bi bi-bar-chart"></i> Điện năng theo ngày (kWh)</div>
+        <form method="get" action="{{ url_for('energy', _anchor='theo-ngay') }}" class="d-flex flex-wrap align-items-end gap-2">
+            {% if sim %}<input type="hidden" name="sim" value="1">{% endif %}
+            <label class="small">Từ ngày
+                <input type="date" class="form-control form-control-sm" name="from" value="{{ first.isoformat() }}" max="{{ today.isoformat() }}" required>
+            </label>
+            <label class="small">Đến ngày
+                <input type="date" class="form-control form-control-sm" name="to" value="{{ last.isoformat() }}" max="{{ today.isoformat() }}" required>
+            </label>
+            <button class="btn btn-sm btn-accent"><i class="bi bi-search"></i> Xem</button>
+        </form>
     </div>
-    {% endfor %}
+
+    {% macro num(v) %}{{ ("%.2f"|format(v))|replace(".", ",") }}{% endmacro %}
+    {% if series %}
+    <div class="chart-stats">
+        <span>Tổng <strong>{{ num(total_kwh) }}</strong> kWh</span>
+        <span>Trung bình <strong>{{ num(total_kwh / series|length) }}</strong> kWh/ngày</span>
+        <span>Cao nhất <strong>{{ num(peak) }}</strong> kWh</span>
+    </div>
+    <div class="chart">
+        <div class="chart-axis mono">
+            <span>{{ num(peak) }}</span><span>{{ num(peak / 2) }}</span><span>0</span>
+        </div>
+        <div class="chart-scroll">
+            {% set step = ((series|length + 14) // 15) %}
+            <div class="chart-cols">
+                {% for day, kwh in series %}
+                <div class="chart-col" title="{{ day.strftime('%d/%m/%Y') }}: {{ num(kwh) }} kWh">
+                    <div class="chart-plot"><span style="height: {{ (kwh / peak * 100) if peak else 0 }}%"></span></div>
+                    <div class="chart-label">{{ day.strftime('%d/%m') if loop.index0 % step == 0 else '' }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="table-responsive mt-3">
+        <table class="table table-sm matrix">
+            <thead><tr><th>Ngày</th><th>Thứ</th><th class="text-end">kWh</th></tr></thead>
+            <tbody>
+                {% for iso, kwh in by_day.items() %}
+                <tr>
+                    <td class="mono">{{ iso[8:10] }}/{{ iso[5:7] }}/{{ iso[0:4] }}</td>
+                    <td>{{ weekdays[iso] }}</td>
+                    <td class="mono text-end">{{ ("%.4f"|format(kwh))|replace(".", ",") }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
     {{ pager('page', day_page, day_page < day_pages, 'theo-ngay', day_pages) }}
+    {% else %}
+    <p class="muted mb-0">Chưa có dữ liệu.</p>
+    {% endif %}
 </div>
 {% endblock %}
