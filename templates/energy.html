@@ -3,6 +3,19 @@
 {% block title %}Thống kê điện{% endblock %}
 
 {% block content %}
+{% macro range_form(anchor) %}
+<form method="get" action="{{ url_for('energy', _anchor=anchor) }}" class="d-flex flex-wrap align-items-end gap-2">
+    {% if sim %}<input type="hidden" name="sim" value="1">{% endif %}
+    <label class="small">Từ ngày
+        <input type="date" class="form-control form-control-sm" name="from" value="{{ first.isoformat() }}" max="{{ today.isoformat() }}" required>
+    </label>
+    <label class="small">Đến ngày
+        <input type="date" class="form-control form-control-sm" name="to" value="{{ last.isoformat() }}" max="{{ today.isoformat() }}" required>
+    </label>
+    <button class="btn btn-sm btn-accent"><i class="bi bi-search"></i> Xem</button>
+</form>
+{% endmacro %}
+
 <div class="page-head">
     <h1>Thống kê điện năng</h1>
     <p>Điện năng quy đổi = công suất định mức × thời gian bật (không đo trực tiếp).</p>
@@ -99,14 +112,30 @@
     </details>
 </div>
 
-<div class="panel mb-3">
-    <div class="panel-title">Theo thiết bị</div>
+<div class="panel mb-3" id="theo-thiet-bi">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+        <div class="panel-title mb-0"><i class="bi bi-plug"></i> Điện tiêu thụ theo thiết bị</div>
+        {{ range_form('theo-thiet-bi') }}
+    </div>
+    {% if by_device %}
+    {% set top = by_device|map(attribute='kwh')|max %}
+    <div class="mb-3">
+        {% for d in by_device|sort(attribute='kwh', reverse=true) %}
+        {% set share = (d.kwh / total_kwh * 100) if total_kwh else 0 %}
+        <div class="dev-row">
+            <span class="dev-name">{{ d.name }}</span>
+            <span class="dev-track"><span class="dev-fill dev-color-{{ d.color }}" style="width: {{ (d.kwh / top * 100) if top else 0 }}%"></span></span>
+            <span class="dev-value mono">{{ ("%.2f"|format(d.kwh))|replace(".", ",") }} kWh <span class="muted">({{ ("%.1f"|format(share))|replace(".", ",") }}%)</span></span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
     <div class="table-responsive">
         <table class="table matrix">
             <thead><tr><th>Thiết bị</th><th>Giờ bật</th><th>kWh</th></tr></thead>
             <tbody>
                 {% for d in by_device %}
-                <tr><td>{{ d.name }}</td><td class="mono">{{ "%.2f"|format(d.hours) }}</td><td class="mono">{{ "%.4f"|format(d.kwh) }}</td></tr>
+                <tr><td>{{ d.name }}</td><td class="mono">{{ ("%.2f"|format(d.hours))|replace(".", ",") }}</td><td class="mono">{{ ("%.4f"|format(d.kwh))|replace(".", ",") }}</td></tr>
                 {% else %}
                 <tr><td colspan="3" class="muted">Chưa có dữ liệu trong khoảng này.</td></tr>
                 {% endfor %}
@@ -118,16 +147,7 @@
 <div class="panel" id="theo-ngay">
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
         <div class="panel-title mb-0"><i class="bi bi-bar-chart"></i> Điện năng theo ngày (kWh)</div>
-        <form method="get" action="{{ url_for('energy', _anchor='theo-ngay') }}" class="d-flex flex-wrap align-items-end gap-2">
-            {% if sim %}<input type="hidden" name="sim" value="1">{% endif %}
-            <label class="small">Từ ngày
-                <input type="date" class="form-control form-control-sm" name="from" value="{{ first.isoformat() }}" max="{{ today.isoformat() }}" required>
-            </label>
-            <label class="small">Đến ngày
-                <input type="date" class="form-control form-control-sm" name="to" value="{{ last.isoformat() }}" max="{{ today.isoformat() }}" required>
-            </label>
-            <button class="btn btn-sm btn-accent"><i class="bi bi-search"></i> Xem</button>
-        </form>
+        {{ range_form('theo-ngay') }}
     </div>
 
     {% macro num(v) %}{{ ("%.2f"|format(v))|replace(".", ",") }}{% endmacro %}

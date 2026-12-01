@@ -147,8 +147,9 @@ def register_pages(app, store):
             else:
                 year, month = divmod(today.year * 12 + today.month - 3, 12)
                 bill_from, bill_to = date(year, month + 1, 1), today
+            colors = {d: i % 6 for i, d in enumerate(sorted(allowed))}  # màu cố định theo thiết bị
             return {"bills": monthly_bills(db, allowed, sim, bill_from, bill_to),
-                    "by_device": [by_device[k] for k in sorted(by_device)], "by_day": dict(days_shown),
+                    "by_device": [{**by_device[k], "color": colors.get(k, 0)} for k in sorted(by_device)], "by_day": dict(days_shown),
                     "series": [(date.fromisoformat(k), v) for k, v in by_day.items()],
                     "weekdays": {k: WEEKDAYS[date.fromisoformat(k).weekday()] for k, _ in days_shown},
                     "day_page": number, "day_pages": pages,
