@@ -99,8 +99,10 @@ def register_climate(app):
             return None
         settings = rows[0]
         seen = settings.get("last_seen_at")
+        # Còn sống nếu báo trong vòng 2 chu kỳ (tối thiểu 90 giây) cộng 1 phút
+        limit = max(ALIVE, timedelta(minutes=2 * settings["interval_minutes"] + 1))
         settings["alive"] = bool(seen) and datetime.now(timezone.utc) - datetime.fromisoformat(
-            seen.replace("Z", "+00:00")) < ALIVE
+            seen.replace("Z", "+00:00")) < limit
         return settings
 
     @app.route("/climate")
