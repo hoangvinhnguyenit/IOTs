@@ -7,7 +7,39 @@ from .function_handler import callback_func
 from setup import OPENAI_API_KEY
 
 
-#retries = len(GEMINI_KEYS)-1
+# Hàm chỉ đọc dữ liệu: kết quả được đưa lại cho AI để trả lời đúng ngữ cảnh câu hỏi.
+# Hàm điều khiển (light_control) vẫn trả lời cố định, nhanh và dễ kiểm chứng.
+READ_ONLY_TOOLS = {"get_usage_stats", "get_device_status", "get_sensor_data"}
+
+ANSWER_RULES = """Bạn vừa gọi công cụ và đã có dữ liệu thật ở các tin nhắn công cụ. Hãy trả lời ĐÚNG câu hỏi của người dùng bằng tiếng Việt, tự nhiên và ngắn gọn.
+* Chỉ dùng các con số trong dữ liệu công cụ, giữ nguyên đơn vị; không bịa, không tự tính lại.
+* Trả lời thẳng vào điều được hỏi trước (ví dụ hỏi "đèn nào dùng ít nhất" thì nêu tên đèn đó rồi mới bổ sung số liệu).
+* Hỏi "nhiều nhất/ít nhất" mà có hai tiêu chí (thời gian dùng và điện năng) thì nêu cả hai nếu khác nhau.
+* Chỉ nhắc tiền điện khi người dùng hỏi về tiền điện; tiền điện là của cả tháng và mọi thiết bị, không phải riêng một đèn.
+* Có thể dùng danh sách hoặc chữ đậm khi liệt kê nhiều mục. Không lặp lại nguyên văn toàn bộ dữ liệu nếu không cần."""
+
+
+def answer_from_tools(client, model, messages, message, tools, outputs, ctx):
+    """Gọi AI lần hai để diễn đạt kết quả công cụ theo câu hỏi. Trả về None nếu lỗi."""
+    follow = messages + [{
+        "role": "assistant", "content": message.content,
+        "tool_calls": [{"id": c.id, "type": "function",
+                        "function": {"name": c.function.name, "arguments": c.function.arguments or "{}"}}
+                       for c in message.tool_calls]}]
+    follow += [{"role": "tool", "tool_call_id": call_id, "content": text} for call_id, text in outputs]
+    follow.append({"role": "system", "content": ANSWER_RULES})
+    try:
+        second = client.chat.completions.create(model=model, messages=follow, tools=tools, tool_choice="none")
+        text = (second.choices[0].message.content or "").strip()
+        usage = getattr(second, "usage", None)
+        if ctx is not None and getattr(ctx, "usage", None) is not None and usage:
+            for key, attr in (("prompt_tokens", "prompt_tokens"), ("completion_tokens", "completion_tokens")):
+                ctx.usage[key] = (ctx.usage.get(key) or 0) + (getattr(usage, attr, 0) or 0)
+        return text or None
+    except Exception as e:
+        print(e)
+        return None
+
 def generate_Content(prompt:str, attchment=None, allowed=(), ctx=None, devices=()) -> dict:
     client = openai.OpenAI(api_key=OPENAI_API_KEY)
     model = "gpt-4o-mini"  # Use GPT-4o-mini for multimodal support
@@ -74,11 +106,13 @@ Bắt đầu từ bây giờ, hãy là một trợ lý AI toàn diện và thôn
         ctx.llm_done()
         if message.tool_calls:
             replies = []
+            outputs = []
             for tool_call in message.tool_calls:
                 function_name = tool_call.function.name
                 try:
                     function_args = json.loads(tool_call.function.arguments or "{}")
                     func_response = callback_func(function_name, function_args, allowed, ctx)
+                    outputs.append((tool_call.id, func_response["content"] or "(không có dữ liệu)"))
                     if func_response["content"]:
                         replies.append(func_response["content"])
                         model_response["message"] = "\n\n".join(replies)
@@ -87,6 +121,11 @@ Bắt đầu từ bây giờ, hãy là một trợ lý AI toàn diện và thôn
                 except Exception as e:
                     print(e)
                     model_response["message"] = "Đã xảy ra lỗi. Tôi là ChatBot"
+            if (len(outputs) == len(message.tool_calls) and not model_response["image"]
+                    and all(c.function.name in READ_ONLY_TOOLS for c in message.tool_calls)):
+                answer = answer_from_tools(client, model, messages, message, tools, outputs, ctx)
+                if answer:
+                    model_response["message"] = answer
         else:
             model_response["message"] = message.content or "Tôi là ChatBot"
     except Exception as e:
