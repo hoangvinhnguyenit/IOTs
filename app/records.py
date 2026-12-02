@@ -93,9 +93,13 @@ class Recorder:
 
     # ---------- Cảm biến ----------
     def sensor(self, data):
-        """Lưu tối đa 5 phút một mẫu."""
+        """Lưu tối đa 5 phút một mẫu, và chỉ khi trang Nhiệt độ - Độ ẩm đang bật thu dữ liệu."""
         if not self.db or data.get("temperature") is None:
             return
+        settings = self._safe(lambda: self.db.select(
+            "sensor_settings", {"select": "enabled", "id": "eq.1"}))
+        if not settings or not settings[0]["enabled"]:
+            return   # tắt, chưa có cài đặt hoặc không đọc được: không lưu
         last = self._safe(lambda: self.db.select(
             "sensor_readings", {"select": "recorded_at", "order": "recorded_at.desc", "limit": "1"}))
         if last is None:
