@@ -414,3 +414,16 @@ form.show-send-btn .more-options-icon {
 .line-marks { display: flex; justify-content: space-between; font-size: .7rem; opacity: .8; padding-top: .3rem; }
 .site-header .tabs a[data-tab="climate"] i { color: #ff9f80; }
 @media (max-width: 576px) { .line-marks span:nth-child(2), .line-marks span:nth-child(5) { display: none; } }
+
+/* ==================== MENU THU GỌN TRÊN ĐIỆN THOẠI ==================== */
+.site-header .menu-btn { display: none; font-size: 1.15rem; line-height: 1; padding: .3rem .55rem; }
+@media (max-width: 767.98px) {
+    .site-header .menu-btn { display: inline-block; }
+    .site-header .tabs { display: none; }
+    .site-header .tabs.open { display: flex; flex-direction: column; flex-wrap: nowrap; gap: .15rem; }
+    .site-header .tabs a { display: block; padding: .65rem 1rem; font-size: 1rem; }
+}
+@media (max-width: 479.98px) {
+    .site-header .user-chip { display: none; }
+    .site-header .brand small { display: none; }
+}

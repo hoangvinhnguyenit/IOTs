@@ -9,7 +9,7 @@
     <script>
         try { document.documentElement.dataset.bsTheme = localStorage.getItem('theme') || 'light'; } catch (e) { }
     </script>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=20261206">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=20261207">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/stackoverflow-dark.min.css">
     <link rel="shortcut icon" href="{{ url_for('static', filename='images/favicon.ico') }}" type="image/x-icon">
 </head>
@@ -22,7 +22,7 @@
                 <span><strong>Nhà thông minh IoT</strong><small>Trợ lý AI · ESP32</small></span>
             </a>
             {% if user %}
-            <nav class="tabs">
+            <nav class="tabs" id="main-nav" aria-label="Menu chính">
                 {% if "dashboard" in features %}
                 <a href="{{ url_for('dashboard') }}" data-tab="dashboard" class="{{ 'active' if request.endpoint == 'dashboard' }}"><i class="bi bi-speedometer2"></i> Bảng điều khiển</a>
                 {% endif %}
@@ -55,6 +55,9 @@
             </form>
             {% endif %}
             <button type="button" class="btn btn-sm btn-outline-secondary" id="theme-btn" aria-label="Đổi giao diện sáng tối"><i class="bi bi-circle-half"></i></button>
+            {% if user %}
+            <button type="button" class="btn btn-sm btn-outline-secondary menu-btn" id="menu-btn" aria-label="Mở menu" aria-expanded="false" aria-controls="main-nav"><i class="bi bi-list"></i></button>
+            {% endif %}
         </div>
     </header>
 
@@ -98,6 +101,22 @@
             root.dataset.bsTheme = root.dataset.bsTheme === 'dark' ? 'light' : 'dark';
             try { localStorage.setItem('theme', root.dataset.bsTheme); } catch (e) { }
         });
+
+        // Menu thu gọn trên điện thoại
+        (function () {
+            const btn = document.getElementById('menu-btn'), nav = document.getElementById('main-nav');
+            if (!btn || !nav) return;
+            const set = open => {
+                nav.classList.toggle('open', open);
+                btn.setAttribute('aria-expanded', open);
+                btn.setAttribute('aria-label', open ? 'Đóng menu' : 'Mở menu');
+                btn.querySelector('i').className = 'bi ' + (open ? 'bi-x-lg' : 'bi-list');
+            };
+            btn.addEventListener('click', e => { e.stopPropagation(); set(!nav.classList.contains('open')); });
+            document.addEventListener('click', e => { if (!nav.contains(e.target)) set(false); });
+            document.addEventListener('keydown', e => { if (e.key === 'Escape') set(false); });
+            matchMedia('(min-width: 768px)').addEventListener('change', () => set(false));
+        })();
 
         // Mọi yêu cầu gửi lên server đều kèm mã chống giả mạo (CSRF).
         function apiFetch(url, options = {}) {
