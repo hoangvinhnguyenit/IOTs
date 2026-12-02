@@ -41,6 +41,13 @@ class Database:
     def update(self, table, params, values):
         self._request("PATCH", table, params=params, json=values)
 
+    def delete(self, table, params):
+        """Xóa các dòng khớp params và trả về số dòng đã xóa. Bắt buộc có điều kiện lọc."""
+        if not params:
+            raise ValueError("Xóa phải có điều kiện lọc")
+        return len(self._request("DELETE", table, params=params,
+                                 headers={"Prefer": "return=representation"}).json())
+
 
 def create_db():
     cfg = config()

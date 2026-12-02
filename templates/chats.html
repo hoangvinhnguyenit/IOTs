@@ -3,9 +3,19 @@
 {% block title %}Lịch sử chat{% endblock %}
 
 {% block content %}
-<div class="page-head">
-    <h1>Lịch sử chat</h1>
-    <p id="phien">Mỗi trang {{ size }} phiên, mới nhất trước,{{ ' của tất cả người dùng' if user.role == 'admin' else ' của bạn' }}.</p>
+<div class="page-head d-flex flex-wrap justify-content-between align-items-start gap-2">
+    <div>
+        <h1>Lịch sử chat</h1>
+        <p id="phien">Mỗi trang {{ size }} phiên, mới nhất trước,{{ ' của tất cả người dùng' if user.role == 'admin' else ' của bạn' }}.</p>
+    </div>
+    {% if sessions %}
+    <form method="post" action="{{ url_for('chats_delete') }}"
+          onsubmit="return confirm('Xóa TOÀN BỘ lịch sử chat{{ ' của TẤT CẢ người dùng' if user.role == 'admin' else ' của bạn' }}? Không thể khôi phục.')">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="all" value="1">
+        <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash3"></i> Xóa tất cả</button>
+    </form>
+    {% endif %}
 </div>
 {% include "_notice.html" %}
 
@@ -16,6 +26,12 @@
         <span class="small muted">· {{ s.username or 'đã xóa' }} · {{ s.created_at|vn_time }}</span>
     </summary>
     <div class="mt-2">
+        <form method="post" action="{{ url_for('chats_delete') }}" class="text-end mb-2"
+              onsubmit="return confirm('Xóa hội thoại này? Không thể khôi phục.')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="id" value="{{ s.id }}">
+            <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Xóa hội thoại này</button>
+        </form>
         {% for m in s.messages %}
         <div class="chat-line {{ 'from-user' if m.role == 'user' }}">
             <div class="small muted">

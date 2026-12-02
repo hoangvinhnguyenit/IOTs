@@ -5,7 +5,7 @@ phải tự lọc theo người đăng nhập."""
 import re
 from datetime import date, datetime, timedelta, timezone
 
-from flask import abort, flash, g, redirect, render_template, request, url_for
+from flask import abort, flash, g, redirect, render_template, request, session, url_for
 
 from .auth import security as sec
 from .db import in_list
@@ -33,6 +33,7 @@ def select_page(db, table, params, number, size):
     return rows[:size], len(rows) > size
 WEEKDAYS = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"]
 MAX_RANGE = 366  # số ngày tối đa mỗi lần xem
+UUID_RE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 
 
 def parse_day(value):
@@ -202,6 +203,35 @@ def register_pages(app, store):
             return {"sessions": list(by_id.values()), "page_no": number, "has_next": has_next}
 
         return page("chats.html", load, sessions=[], page_no=1, has_next=False, size=CHATS_PER_PAGE)
+
+    @app.route("/chats/delete", methods=["POST"])
+    @sec.feature_required("chats")
+    def chats_delete():
+        """Xóa một hội thoại (id) hoặc toàn bộ (all=1). Thành viên chỉ xóa được của mình."""
+        db = app.config.get("DB")
+        if not db:
+            flash("Chưa kết nối Supabase nên không xóa được.", "error")
+            return redirect(url_for("chats"))
+        everything = request.form.get("all") == "1"
+        params = {}
+        if not everything:
+            chat_id = request.form.get("id", "")
+            if not UUID_RE.fullmatch(chat_id):
+                abort(400, "Hội thoại không hợp lệ.")
+            params["id"] = f"eq.{chat_id}"
+        elif g.user["role"] == "admin":
+            params["id"] = "not.is.null"   # quản trị: xóa tất cả người dùng
+        if g.user["role"] != "admin":
+            params["username"] = f"eq.{g.user['username']}"
+        try:
+            count = db.delete("chat_sessions", params)   # tin nhắn xóa theo (on delete cascade)
+        except Exception:
+            app.logger.exception("Xóa lịch sử chat thất bại")
+            flash("Không xóa được. Vui lòng thử lại.", "error")
+            return redirect(url_for("chats"))
+        session.pop("chat_id", None)   # lần chat kế tiếp mở hội thoại mới
+        flash(f"Đã xóa {count} hội thoại." if count else "Không có hội thoại nào để xóa.", "ok")
+        return redirect(url_for("chats"))
 
     # ---------- Thiết bị và công suất ----------
     @app.route("/devices")
