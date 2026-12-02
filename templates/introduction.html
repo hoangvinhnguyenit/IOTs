@@ -9,21 +9,24 @@
 
 <div class="row g-3 mb-3">
     <div class="col-sm-4">
-        <div class="panel readout h-100">
-            <div class="panel-title"><i class="bi bi-thermometer-half"></i> Nhiệt độ</div>
+        <div class="panel readout h-100" id="card-temp" data-level="none">
+            <div class="panel-title"><span class="r-icon"><i class="bi bi-thermometer-half"></i></span> Nhiệt độ</div>
             <span class="value mono" id="esp-temp">--</span><span class="unit">°C</span>
+            <span class="r-badge" id="temp-note"></span>
         </div>
     </div>
     <div class="col-sm-4">
-        <div class="panel readout h-100">
-            <div class="panel-title"><i class="bi bi-droplet"></i> Độ ẩm</div>
+        <div class="panel readout h-100" id="card-hum" data-level="none">
+            <div class="panel-title"><span class="r-icon"><i class="bi bi-droplet-half"></i></span> Độ ẩm</div>
             <span class="value mono" id="esp-hum">--</span><span class="unit">%</span>
+            <span class="r-badge" id="hum-note"></span>
         </div>
     </div>
     <div class="col-sm-4">
-        <div class="panel readout h-100">
-            <div class="panel-title"><i class="bi bi-lightning-charge"></i> Thiết bị đang bật</div>
+        <div class="panel readout h-100" id="card-on" data-level="none">
+            <div class="panel-title"><span class="r-icon"><i class="bi bi-lightning-charge-fill"></i></span> Thiết bị đang bật</div>
             <span class="value mono" id="on-count">--</span><span class="unit">/ {{ devices|length }}</span>
+            <span class="r-badge" id="on-note"></span>
         </div>
     </div>
 </div>
@@ -72,9 +75,31 @@
                 btn.querySelector('.state').textContent = isOn ? 'Đang bật' : value === 'OFF' ? 'Đang tắt' : 'Chưa rõ';
             });
             byId('on-count').textContent = known ? on : '--';
+            setCard('card-on', 'on-note', known ? (on ? 'on' : 'off') : 'none', on ? 'Đang dùng điện' : 'Tất cả đã tắt');
         } catch (error) {
             console.error(error);
         }
+    }
+
+    // Đổi màu thẻ theo mức: giúp nhìn một cái biết nóng/lạnh, khô/ẩm
+    function setCard(card, note, level, text) {
+        byId(card).dataset.level = level;
+        byId(note).textContent = level === 'none' ? '' : text;
+    }
+    function rateTemp(t) {
+        if (t == null) return ['none', ''];
+        if (t < 22) return ['cool', 'Mát'];
+        if (t < 28) return ['ok', 'Dễ chịu'];
+        if (t < 33) return ['warm', 'Ấm'];
+        if (t < 36) return ['hot', 'Nóng'];
+        return ['danger', 'Rất nóng'];
+    }
+    function rateHum(h) {
+        if (h == null) return ['none', ''];
+        if (h < 40) return ['dry', 'Khô'];
+        if (h <= 70) return ['ok', 'Dễ chịu'];
+        if (h <= 85) return ['humid', 'Ẩm'];
+        return ['wet', 'Rất ẩm'];
     }
 
     async function refreshSensor() {
@@ -84,11 +109,15 @@
             const data = await res.json();
             byId('esp-temp').textContent = data.temperature ?? '--';
             byId('esp-hum').textContent = data.humidity ?? '--';
+            setCard('card-temp', 'temp-note', ...rateTemp(data.temperature));
+            setCard('card-hum', 'hum-note', ...rateHum(data.humidity));
             byId('esp-status').textContent = data.temperature != null
                 ? `🟢 ESP32 trực tuyến · cập nhật ${new Date().toLocaleString('vi-VN')}`
                 : '🟡 Không đọc được dữ liệu cảm biến';
         } catch (error) {
             byId('esp-status').textContent = '🔴 ESP32 ngoại tuyến';
+            setCard('card-temp', 'temp-note', 'none', '');
+            setCard('card-hum', 'hum-note', 'none', '');
             console.error(error);
         }
     }

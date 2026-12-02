@@ -427,3 +427,39 @@ form.show-send-btn .more-options-icon {
     .site-header .user-chip { display: none; }
     .site-header .brand small { display: none; }
 }
+
+/* ==================== THẺ SỐ LIỆU BẢNG ĐIỀU KHIỂN ==================== */
+.readout { --tone: var(--muted); --tone-soft: transparent; position: relative; overflow: hidden;
+    border-top: 4px solid var(--tone); background-image: linear-gradient(160deg, var(--tone-soft), transparent 65%);
+    transition: border-color .3s, background .3s; }
+.readout .value { color: var(--tone); }
+.readout .r-icon { display: inline-flex; align-items: center; justify-content: center; width: 1.9rem; height: 1.9rem;
+    border-radius: 50%; background: var(--tone); color: #fff; margin-right: .35rem; font-size: .95rem; }
+.readout .r-badge { display: inline-block; margin-left: .6rem; padding: .1rem .65rem; border-radius: 999px; font-size: .78rem;
+    font-weight: 600; background: var(--tone); color: #fff; vertical-align: middle; }
+.readout .r-badge:empty { display: none; }
+
+.readout[data-level="cool"]   { --tone: #0d8fc4; --tone-soft: rgba(13, 143, 196, .12); }
+.readout[data-level="ok"]     { --tone: #16a06b; --tone-soft: rgba(22, 160, 107, .12); }
+.readout[data-level="warm"]   { --tone: #d98a00; --tone-soft: rgba(242, 165, 22, .16); }
+.readout[data-level="hot"]    { --tone: #e2570f; --tone-soft: rgba(226, 87, 15, .14); }
+.readout[data-level="danger"] { --tone: #d62839; --tone-soft: rgba(214, 40, 57, .14); }
+.readout[data-level="dry"]    { --tone: #c98a1b; --tone-soft: rgba(242, 165, 22, .14); }
+.readout[data-level="humid"]  { --tone: #1f6fd1; --tone-soft: rgba(31, 111, 209, .13); }
+.readout[data-level="wet"]    { --tone: #5b3fd0; --tone-soft: rgba(91, 63, 208, .14); }
+.readout[data-level="on"]     { --tone: #d98a00; --tone-soft: rgba(242, 165, 22, .16); }
+.readout[data-level="off"]    { --tone: #5b6e80; --tone-soft: rgba(91, 110, 128, .08); }
+[data-bs-theme="dark"] .readout[data-level="ok"]    { --tone: #3ddc97; }
+[data-bs-theme="dark"] .readout[data-level="cool"]  { --tone: #4cc9f0; }
+[data-bs-theme="dark"] .readout[data-level="warm"],
+[data-bs-theme="dark"] .readout[data-level="on"]    { --tone: #ffb938; }
+[data-bs-theme="dark"] .readout[data-level="hot"]   { --tone: #ff7a3d; }
+[data-bs-theme="dark"] .readout[data-level="danger"]{ --tone: #ff5d6c; }
+[data-bs-theme="dark"] .readout[data-level="dry"]   { --tone: #f0b34a; }
+[data-bs-theme="dark"] .readout[data-level="humid"] { --tone: #5aa2ff; }
+[data-bs-theme="dark"] .readout[data-level="wet"]   { --tone: #a28bff; }
+[data-bs-theme="dark"] .readout .r-icon, [data-bs-theme="dark"] .readout .r-badge { color: #08131c; }
+
+/* Đèn đang bật: nền vàng nhạt như đang phát sáng */
+.device.is-on { background-image: linear-gradient(180deg, rgba(242, 165, 22, .18), transparent 70%); }
+.device.is-on i { filter: drop-shadow(0 0 6px var(--on)); }
