@@ -55,7 +55,7 @@
     <p class="mb-0">Chu kỳ {{ settings.interval_minutes }} phút. Chỉ quản trị viên được thay đổi.</p>
     {% endif %}
     {% if not settings.alive %}
-    <p class="small text-danger mb-0 mt-2">ESP32 tự gửi dữ liệu lên Supabase theo chu kỳ này (nạp <code>main.py</code> mới và chạy <code>supabase/004_esp32_push.sql</code>). Có thể dùng <code>python collector.py</code> thay thế.</p>
+    <p class="small text-danger mb-0 mt-2">ESP32 tự gửi dữ liệu lên Supabase theo chu kỳ này (<code>main.py</code> trên ESP32).</p>
     {% endif %}
     {% if settings.enabled and settings.last_error %}
     <p class="small text-danger mb-0 mt-2">Lần đọc gần nhất bị lỗi: {{ settings.last_error }}</p>
