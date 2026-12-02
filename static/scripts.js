@@ -299,6 +299,17 @@ let voiceAutoSubmitting = false;
 let voicePromptFromRecognition = false;
 let voiceManualStop = false;
 
+// Tự dừng khi chữ nhận được không đổi trong VOICE_SILENCE_MS.
+// Điện thoại lọc ồn kém nên trình duyệt chờ 3-6 giây mới nhận ra đã ngừng nói;
+// tiếng ồn thì không làm chữ thay đổi, nên dựa vào chữ sẽ nhanh hơn.
+const VOICE_SILENCE_MS = 1200;
+let voiceSilenceTimer = null;
+
+function clearVoiceSilenceTimer() {
+    clearTimeout(voiceSilenceTimer);
+    voiceSilenceTimer = null;
+}
+
 if (voiceBtn && voiceRecognition.isSupported) {
     voiceBtn.addEventListener("click", (e) => {
         e.preventDefault();
@@ -348,6 +359,13 @@ if (voiceBtn && voiceRecognition.isSupported) {
             sendMessageBtn.classList.add("show-send-btn");
         }
 
+        clearVoiceSilenceTimer();
+        if (prompt.value && !result.isFinal) {
+            voiceSilenceTimer = setTimeout(() => {
+                if (voiceRecognition.isListening) voiceRecognition.stop();
+            }, VOICE_SILENCE_MS);
+        }
+
         if (result.isFinal && prompt.value && !voiceAutoSubmitting) {
             voiceAutoSubmitting = true;
             setTimeout(() => submitVoiceMessage(), 200);
@@ -356,6 +374,7 @@ if (voiceBtn && voiceRecognition.isSupported) {
     
     voiceRecognition.onEnd = () => {
         console.log('Voice recognition ended');
+        clearVoiceSilenceTimer();
         updateVoiceBtnUI(false);
 
         // If prompt is empty, try to use the recognition instance finalTranscript
@@ -392,6 +411,7 @@ if (voiceBtn && voiceRecognition.isSupported) {
     
     voiceRecognition.onError = (error) => {
         console.error('Voice recognition error:', error);
+        clearVoiceSilenceTimer();
         updateVoiceBtnUI(false);
         
         // Show notification to user
