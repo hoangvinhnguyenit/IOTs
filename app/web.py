@@ -76,7 +76,9 @@ def create_app(store=None, db=None):
         g.user = None
         if request.endpoint == "static":
             return
-        sec.bootstrap_admin(store)
+        if not app.config.get("ADMIN_CHECKED"):
+            sec.bootstrap_admin(store)   # một lần mỗi lần khởi động, không phải mỗi yêu cầu
+            app.config["ADMIN_CHECKED"] = True
         username = session.get("username")
         if username:
             user = store.get(username)
