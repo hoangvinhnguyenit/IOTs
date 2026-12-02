@@ -1,5 +1,6 @@
 from ..devices import device_ids, list_devices
 from ..services.call_esp8266 import get_sensor_data, get_status
+from .usage import usage_report
 
 
 def _reply(text):
@@ -26,6 +27,9 @@ def callback_func(target: str, args: dict = None, allowed=(), ctx=None):
 
     ctx: đối tượng ghi lịch sử và điều khiển thiết bị (xem app/web.py)."""
     args = args or {}
+
+    if target == "get_usage_stats":
+        return _reply(usage_report(ctx.db, allowed, ctx.features, args))
 
     if target == "get_device_status":
         return _device_status()

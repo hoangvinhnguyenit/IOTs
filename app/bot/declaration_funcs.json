@@ -26,6 +26,24 @@
             "properties": {}
         }
     },
+    "get_usage_stats": {
+        "name": "get_usage_stats",
+        "description": "Tra thống kê sử dụng thật: thời gian dùng (giờ), điện năng (kWh) và tiền điện theo biểu giá bậc thang. Dùng khi người dùng hỏi thiết bị dùng bao lâu, tiêu thụ bao nhiêu điện, hết bao nhiêu tiền, bật lần cuối lúc nào. Không thay đổi thiết bị.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "period": {
+                    "type": "string",
+                    "enum": ["today", "yesterday", "last_7_days", "this_week", "this_month", "last_month", "custom"],
+                    "description": "Khoảng thời gian: today (hôm nay), yesterday (hôm qua), last_7_days, this_week (tuần này), this_month (tháng này), last_month (tháng trước), custom (cần from_date, to_date)."
+                },
+                "from_date": {"type": "string", "description": "Chỉ với custom: ngày bắt đầu, dạng YYYY-MM-DD."},
+                "to_date": {"type": "string", "description": "Chỉ với custom: ngày kết thúc, dạng YYYY-MM-DD."},
+                "device": {"type": "string", "description": "Mã thiết bị cần xem, hoặc all. Không nói rõ thì dùng all."}
+            },
+            "required": ["period"]
+        }
+    },
     "get_sensor_data": {
         "name": "get_sensor_data",
         "description": "Lấy dữ liệu cảm biến nhiệt độ và độ ẩm từ ESP32. Sử dụng khi người dùng hỏi về nhiệt độ, độ ẩm, hoặc điều kiện thời tiết.",

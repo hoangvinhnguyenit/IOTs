@@ -26,8 +26,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 class ChatContext:
     """Một lượt chat: điều khiển thiết bị và ghi lại kèm tin nhắn gốc."""
 
-    def __init__(self, recorder, username, source, message_id):
+    def __init__(self, recorder, username, source, message_id, db=None, features=()):
         self.recorder, self.username, self.source = recorder, username, source
+        self.db, self.features = db, features
         self.message_id = message_id
         self.received_at = now()
         self.llm_done_at = None
@@ -287,7 +288,8 @@ def create_app(store=None, db=None):
         if chat_id:
             session["chat_id"] = chat_id
 
-        ctx = ChatContext(recorder, username, f"chat_{input_type}", message_id)
+        ctx = ChatContext(recorder, username, f"chat_{input_type}", message_id,
+                          db=db, features=sec.allowed_features(g.user))
         response = generate_Content(prompt=prompt, attchment=req.get("attchment"),
                                     allowed=sec.allowed_devices(g.user), ctx=ctx,
                                     devices=list_devices())

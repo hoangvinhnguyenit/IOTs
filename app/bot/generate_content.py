@@ -1,4 +1,6 @@
 import json
+from datetime import datetime, timedelta, timezone
+
 import openai
 from .declaration_funcs import get_func_declaration_tool
 from .function_handler import callback_func
@@ -27,6 +29,8 @@ def generate_Content(prompt:str, attchment=None, allowed=(), ctx=None, devices=(
 * Khi người dùng HỎI về trạng thái (ví dụ "đèn nào đang mở", "đèn 2 tắt chưa"), hãy gọi get_device_status(). Tuyệt đối không gọi light_control cho câu hỏi.
 * Chỉ gọi light_control khi người dùng ra lệnh bật, mở hoặc tắt.
 * Một câu có nhiều câu hỏi (ví dụ trạng thái đèn và nhiệt độ) thì gọi đủ get_device_status() và get_sensor_data().
+**Thống kê sử dụng:**
+* Khi người dùng hỏi thiết bị dùng bao lâu, tiêu thụ bao nhiêu điện (kWh), hết bao nhiêu tiền điện, hoặc bật lần cuối lúc nào, hãy gọi get_usage_stats(). Chọn đúng tham số period; chỉ dùng custom khi người dùng nêu ngày cụ thể. Tuyệt đối không tự đoán con số.
 **Hướng dẫn đặc biệt cho cảm biến nhiệt độ/độ ẩm:**
 * Khi người dùng hỏi "nhiệt độ bao nhiêu?", "độ ẩm bao nhiêu?", "thời tiết như thế nào?", hoặc các câu hỏi tương tự, hãy gọi hàm get_sensor_data() để lấy dữ liệu thực tế từ ESP32.
 * Trả lời với dữ liệu nhiệt độ và độ ẩm hiện tại theo định dạng dễ đọc, ví dụ: "Nhiệt độ hiện tại là 28°C, độ ẩm là 65%".
@@ -48,6 +52,8 @@ Bắt đầu từ bây giờ, hãy là một trợ lý AI toàn diện và thôn
     if devices:
         listing = ", ".join(f"led={d['id']} là {d['name']}" for d in devices)
         messages.append({"role": "system", "content": f"Thiết bị hiện có: {listing}."})
+    today = datetime.now(timezone(timedelta(hours=7))).strftime("%d/%m/%Y")
+    messages.append({"role": "system", "content": f"Hôm nay là {today} (giờ Việt Nam)."})
     messages.append({"role": "user", "content": user_content})
 
     tools = get_func_declaration_tool()
