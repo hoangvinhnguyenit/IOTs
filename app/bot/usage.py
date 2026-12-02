@@ -129,10 +129,19 @@ def usage_report(db, allowed, features, args, names=None):
         for key in sorted(per_device):
             d = per_device[key]
             block.append(f"- {d['name']}: {hours_text(d['minutes'])}, {kwh_text(d['kwh'])}")
+        lines = [block[0], "\n".join(block[1:])]
         if len(per_device) > 1:
-            block.append(f"Tổng: {hours_text(sum(d['minutes'] for d in per_device.values()))}, "
+            lines.append(f"**Tổng:** {hours_text(sum(d['minutes'] for d in per_device.values()))}, "
                          f"{kwh_text(sum(d['kwh'] for d in per_device.values()))}")
-        lines = ["\n".join(block)]
+            longest = max(per_device.values(), key=lambda d: d["minutes"])
+            costliest = max(per_device.values(), key=lambda d: d["kwh"])
+            if longest["minutes"] > 0:
+                if longest is costliest:
+                    lines.append(f"**Dùng nhiều nhất:** {longest['name']} ({hours_text(longest['minutes'])}, "
+                                 f"{kwh_text(longest['kwh'])}).")
+                else:
+                    lines.append(f"**Dùng lâu nhất:** {longest['name']} ({hours_text(longest['minutes'])}). "
+                                 f"**Tốn điện nhất:** {costliest['name']} ({kwh_text(costliest['kwh'])}).")
 
     for month, b in month_bills(db, list(allowed), first, last):
         lines.append(f"Tiền điện tháng {month} (trọn tháng, mọi thiết bị bạn được xem): "
