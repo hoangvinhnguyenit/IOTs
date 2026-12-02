@@ -292,7 +292,7 @@ def create_app(store=None, db=None):
                           db=db, features=sec.allowed_features(g.user))
         response = generate_Content(prompt=prompt, attchment=req.get("attchment"),
                                     allowed=sec.allowed_devices(g.user), ctx=ctx,
-                                    devices=list_devices())
+                                    devices=list_devices(), history=recorder.history(chat_id, message_id))
         recorder.message(chat_id, "assistant", response.get("message") or "", input_type, ctx.usage)
         return jsonify({"model": response})
 

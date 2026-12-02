@@ -118,6 +118,18 @@ class Recorder:
         row = self.add("chat_sessions", {"username": username, "title": title[:80]})
         return row["id"] if row else None
 
+    def history(self, session_id, before_id, limit=8, max_age_hours=2, max_chars=800):
+        """Các tin nhắn gần nhất của phiên chat (cũ trước, mới sau), để AI hiểu câu hỏi nối tiếp."""
+        if not self.db or not session_id or not before_id:
+            return []
+        since = (datetime.now(timezone.utc) - timedelta(hours=max_age_hours)).isoformat()
+        rows = self._safe(lambda: self.db.select("chat_messages", {
+            "select": "id,role,content", "session_id": f"eq.{session_id}",
+            "role": "in.(user,assistant)", "id": f"lt.{before_id}", "created_at": f"gte.{since}",
+            "order": "id.desc", "limit": str(limit)})) or []
+        return [{"role": r["role"], "content": (r["content"] or "")[:max_chars]}
+                for r in reversed(rows) if r.get("content")]
+
     def message(self, session_id, role, content, input_type="text", usage=None):
         if not session_id:
             return None
