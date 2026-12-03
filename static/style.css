@@ -55,16 +55,6 @@ body {
 .readout .value { font-size: 2.2rem; font-weight: 700; line-height: 1.1; }
 .readout .unit { font-size: 1rem; color: var(--muted); margin-left: .25rem; }
 
-.device-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .75rem; }
-.device { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 1rem; text-align: left; color: inherit; transition: border-color .2s, box-shadow .2s; }
-.device i { font-size: 1.6rem; color: var(--muted); }
-.device .name { display: block; font-weight: 600; margin-top: .5rem; }
-.device .state { font-size: .8rem; color: var(--muted); }
-.device:not(:disabled):hover { border-color: var(--accent); }
-.device.is-on { border-color: var(--on); box-shadow: inset 0 3px 0 var(--on); }
-.device.is-on i { color: var(--on); }
-.device:disabled { opacity: .6; cursor: not-allowed; }
-
 .btn-accent { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn-accent:hover { color: #fff; filter: brightness(1.1); background: var(--accent); border-color: var(--accent); }
 [data-bs-theme="dark"] .btn-accent { color: #06232a; }
@@ -459,5 +449,81 @@ form.show-send-btn .more-options-icon {
 [data-bs-theme="dark"] .readout .r-icon, [data-bs-theme="dark"] .readout .r-badge { color: #08131c; }
 
 /* Đèn đang bật: nền vàng nhạt như đang phát sáng */
-.device.is-on { background-image: linear-gradient(180deg, rgba(242, 165, 22, .18), transparent 70%); }
-.device.is-on i { filter: drop-shadow(0 0 6px var(--on)); }
+
+/* ==================== THẺ THIẾT BỊ KIỂU 3D ==================== */
+:root, [data-bs-theme="light"] {
+    --d-face-1: #ffffff; --d-face-2: #e9f0f5; --d-edge: #c5d3de; --d-shadow: rgba(20, 50, 80, .28);
+    --d-orb-1: #f7fafc; --d-orb-2: #cfdbe5; --d-icon-off: #6f8294; --d-on-edge: #c98200;
+}
+[data-bs-theme="dark"] {
+    --d-face-1: #1b2e42; --d-face-2: #132030; --d-edge: #0a121b; --d-shadow: rgba(0, 0, 0, .55);
+    --d-orb-1: #2b4157; --d-orb-2: #162636; --d-icon-off: #7e95a8; --d-on-edge: #a86f00;
+}
+
+.device-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 1.1rem;
+    padding: .4rem .1rem .9rem; perspective: 900px; }
+
+.device { --tilt-x: 0deg; --tilt-y: 0deg; --lift: 0px; --depth: 6px;
+    position: relative; display: block; width: 100%; text-align: left; color: inherit; cursor: pointer;
+    padding: 1.1rem 1.1rem 1rem; border: 1px solid rgba(255, 255, 255, .55); border-radius: 18px;
+    background: linear-gradient(150deg, var(--d-face-1), var(--d-face-2));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .85),               /* viền sáng phía trên */
+                0 var(--depth) 0 var(--d-edge),                          /* độ dày của khối */
+                0 calc(var(--depth) + 10px) 18px -4px var(--d-shadow);   /* bóng đổ xuống nền */
+    transform: translateY(var(--lift)) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+    transform-style: preserve-3d;
+    transition: transform .18s ease, box-shadow .18s ease, background .3s;
+}
+[data-bs-theme="dark"] .device { border-color: rgba(255, 255, 255, .07);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 var(--depth) 0 var(--d-edge), 0 calc(var(--depth) + 10px) 18px -4px var(--d-shadow); }
+
+.device:not(:disabled):hover { --lift: -4px; --depth: 9px; }
+.device:not(:disabled):active { --lift: 4px; --depth: 2px; transition-duration: .06s; }
+.device:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+/* Biểu tượng nằm trong một "nút tròn" nổi lên */
+.device .orb { position: relative; display: grid; place-items: center; width: 3.4rem; height: 3.4rem; border-radius: 50%;
+    background: radial-gradient(circle at 32% 26%, var(--d-orb-1), var(--d-orb-2) 72%);
+    box-shadow: inset 0 2px 3px rgba(255, 255, 255, .7), inset 0 -4px 7px rgba(0, 0, 0, .14), 0 5px 9px -2px var(--d-shadow);
+    transform: translateZ(24px); transition: background .3s, box-shadow .3s; }
+.device .orb i { font-size: 1.65rem; line-height: 1; color: var(--d-icon-off); transition: color .3s, filter .3s; }
+.device .name { display: block; font-weight: 700; margin-top: .85rem; transform: translateZ(12px); }
+.device .state { display: block; font-size: .8rem; color: var(--muted); transform: translateZ(8px); }
+
+/* Công tắc gạt nhỏ ở góc, phản ánh trạng thái bật / tắt */
+.device .switch { position: absolute; top: 1.15rem; right: 1.1rem; width: 2.5rem; height: 1.35rem; border-radius: 999px;
+    background: linear-gradient(180deg, rgba(0, 0, 0, .22), rgba(0, 0, 0, .08)); box-shadow: inset 0 2px 4px rgba(0, 0, 0, .35), 0 1px 0 rgba(255, 255, 255, .6);
+    transition: background .3s; }
+.device .switch .knob { position: absolute; top: 2px; left: 2px; width: calc(1.35rem - 4px); height: calc(1.35rem - 4px); border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff, #c9d5de); box-shadow: 0 2px 4px rgba(0, 0, 0, .4); transition: transform .25s cubic-bezier(.3, 1.4, .5, 1); }
+
+/* Đang bật: mặt thẻ ấm lên, khối "lún" xuống và phát sáng */
+.device.is-on { --depth: 3px;
+    background: linear-gradient(150deg, #fff6df, #ffe2a1);
+    border-color: rgba(255, 214, 120, .9);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 var(--depth) 0 var(--d-on-edge),
+                0 calc(var(--depth) + 8px) 22px -4px rgba(242, 165, 22, .55), 0 0 28px rgba(242, 165, 22, .28); }
+[data-bs-theme="dark"] .device.is-on { background: linear-gradient(150deg, #4a3813, #2a2210); border-color: rgba(255, 185, 56, .5);
+    box-shadow: inset 0 1px 0 rgba(255, 220, 140, .25), 0 var(--depth) 0 var(--d-on-edge),
+                0 calc(var(--depth) + 8px) 22px -4px rgba(255, 185, 56, .4), 0 0 30px rgba(255, 185, 56, .22); }
+.device.is-on:not(:disabled):hover { --lift: -2px; --depth: 5px; }
+.device.is-on .orb { background: radial-gradient(circle at 34% 28%, #fff3c4, #ffc83d 55%, #f2a516);
+    box-shadow: inset 0 2px 3px rgba(255, 255, 255, .8), inset 0 -4px 7px rgba(180, 100, 0, .3), 0 0 0 5px rgba(255, 200, 70, .28), 0 0 26px rgba(255, 190, 40, .85);
+    animation: orb-glow 2.6s ease-in-out infinite; }
+.device.is-on .orb i { color: #7a4a00; filter: drop-shadow(0 0 2px rgba(255, 255, 255, .8)); }
+.device.is-on .name { color: #5a3a00; }
+.device.is-on .state { color: #8a5a00; font-weight: 600; }
+[data-bs-theme="dark"] .device.is-on .name { color: #ffe3a6; }
+[data-bs-theme="dark"] .device.is-on .state { color: #ffc95e; }
+.device.is-on .switch { background: linear-gradient(180deg, #e08f00, #ffc03a); }
+.device.is-on .switch .knob { transform: translateX(1.15rem); }
+@keyframes orb-glow { 50% { box-shadow: inset 0 2px 3px rgba(255, 255, 255, .8), inset 0 -4px 7px rgba(180, 100, 0, .3), 0 0 0 8px rgba(255, 200, 70, .18), 0 0 38px rgba(255, 190, 40, 1); } }
+
+/* Không có quyền: thẻ phẳng, mờ */
+.device:disabled { cursor: not-allowed; opacity: .55; filter: grayscale(.7); --depth: 2px; transform: none; }
+.device:disabled .orb { transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+    .device, .device .orb, .device .switch .knob { transition: none; }
+    .device.is-on .orb { animation: none; }
+}
