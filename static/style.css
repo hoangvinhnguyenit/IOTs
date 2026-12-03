@@ -527,3 +527,10 @@ form.show-send-btn .more-options-icon {
     .device, .device .orb, .device .switch .knob { transition: none; }
     .device.is-on .orb { animation: none; }
 }
+
+/* Đang gửi lệnh: giữ nguyên màu thẻ, chỉ có vòng xoay nhỏ trên nút tròn */
+.device.pending { cursor: progress; }
+.device.pending .orb::after { content: ""; position: absolute; inset: -5px; border-radius: 50%;
+    border: 3px solid transparent; border-top-color: var(--accent); animation: orb-spin .8s linear infinite; }
+@keyframes orb-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .device.pending .orb::after { animation-duration: 2s; } }

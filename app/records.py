@@ -1,5 +1,6 @@
 """Ghi lịch sử vào Supabase. Ghi lỗi chỉ được cảnh báo, không làm hỏng việc điều khiển."""
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 from .db import in_list
@@ -43,7 +44,6 @@ class Recorder:
     def control(self, led, action, source, username, message_id=None, llm_done_at=None, received_at=None):
         """Điều khiển MỘT thiết bị, ghi command_logs và device_events."""
         received_at = received_at or now()
-        before = (self.states([led]) or {}).get(led) if action == "toggle" else None
         sent_at = now()
         result = esp.light_control(status=action, led=led)
         done_at = now()
@@ -58,15 +58,50 @@ class Recorder:
             "sent_at": sent_at, "done_at": done_at})
 
         if ok and self.db:
-            is_on = action == "on"
-            if action == "toggle":
-                # Ưu tiên trạng thái thật từ ESP; không đọc được thì đảo trạng thái đã lưu.
-                value = esp.get_status().get(f"led{led}")
-                is_on = value == "ON" if value in ("ON", "OFF") else not before
             self.add("device_events", {
-                "device_id": led, "is_on": is_on, "source": source, "username": username,
-                "command_id": command["id"] if command else None, "occurred_at": done_at})
+                "device_id": led, "is_on": self._is_on(led, action, result), "source": source,
+                "username": username, "command_id": command["id"] if command else None,
+                "occurred_at": done_at})
         return result
+
+    def _is_on(self, led, action, result):
+        """Trạng thái sau lệnh. toggle: lấy từ phản hồi của ESP, thiếu thì mới hỏi thêm."""
+        if action != "toggle":
+            return action == "on"
+        value = (result.get("state") or {}).get(f"led{led}")
+        if value not in ("ON", "OFF"):
+            value = esp.get_status().get(f"led{led}")
+        if value in ("ON", "OFF"):
+            return value == "ON"
+        # Đọc không được: đảo trạng thái đã lưu (CSDL chỉ đổi sau khi ghi sự kiện này).
+        return not (self.states([led]) or {}).get(led)
+
+    def control_many(self, leds, action, source, username, message_id=None, llm_done_at=None, received_at=None):
+        """Điều khiển nhiều thiết bị: gọi ESP song song, ghi nhật ký bằng 2 lệnh ghi gộp."""
+        leds = list(leds)
+        if len(leds) <= 1:
+            return [self.control(led, action, source, username, message_id, llm_done_at, received_at)
+                    for led in leds]
+        received_at = received_at or now()
+        sent_at = now()
+        with ThreadPoolExecutor(max_workers=min(4, len(leds))) as pool:
+            results = list(pool.map(lambda led: esp.light_control(status=action, led=led), leds))
+        done_at = now()
+        oks = [not r["content"].startswith("Lỗi") for r in results]
+        commands = self._safe(lambda: self.db.insert("command_logs", [{
+            "username": username, "device_id": led, "source": source, "message_id": message_id,
+            "function_name": "light_control", "arguments": {"status": action, "led": led},
+            "verdict": "allowed", "success": ok, "error_message": None if ok else r["content"],
+            "received_at": received_at, "llm_done_at": llm_done_at, "sent_at": sent_at, "done_at": done_at}
+            for led, r, ok in zip(leds, results, oks)])) or []
+        if len(commands) != len(leds):
+            commands = [None] * len(leds)
+        events = [{"device_id": led, "is_on": self._is_on(led, action, r), "source": source,
+                   "username": username, "command_id": c["id"] if c else None, "occurred_at": done_at}
+                  for led, r, ok, c in zip(leds, results, oks, commands) if ok]
+        if events:
+            self._safe(lambda: self.db.insert("device_events", events))
+        return results
 
     def rejected(self, source, username, verdict, args, message, device_id=None,
                  message_id=None, function_name="light_control"):

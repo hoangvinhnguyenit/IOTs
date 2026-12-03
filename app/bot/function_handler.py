@@ -58,12 +58,7 @@ def callback_func(target: str, args: dict = None, allowed=(), ctx=None):
         if not permitted:
             return _reply("Bạn không có quyền điều khiển thiết bị này.")
 
-        messages = []
-        for item in permitted:
-            result = ctx.control(item, status)
-            messages.append(result["content"])
-            if result["content"].startswith("Lỗi"):
-                break
+        messages = [r["content"] for r in ctx.control_many(permitted, status)]
         denied = [d for d in wanted if d not in allowed]
         if denied:
             messages.append("Không có quyền với thiết bị " + ", ".join(denied) + ".")

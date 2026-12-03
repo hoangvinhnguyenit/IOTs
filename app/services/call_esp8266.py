@@ -23,10 +23,12 @@ def base_url():
 def call_esp(url):
 
     try:
-        headers = {
-            "Connection": "close"
-        }
+        headers = {}
         secure = url.startswith("https://")
+        if not secure:
+            # ESP32 chỉ phục vụ một kết nối mỗi lần. Với https (Cloudflare) thì giữ kết nối
+            # để các lệnh sau không phải bắt tay TLS lại từ đầu.
+            headers["Connection"] = "close"
 
         # Cloudflare Access: chỉ gửi token qua https
         client_id = os.getenv("CF_ACCESS_CLIENT_ID", "").strip()
@@ -78,6 +80,7 @@ def light_control(status=None, led="all"):
     leds = ["1", "2", "3", "4"] if led == "all" else [led]
 
     result = {}
+    state = {}   # trạng thái mới nhất mà ESP trả về trong phản hồi (firmware mới)
 
     for l in leds:
         url = f"{base_url()}/led{l}/{status}"
@@ -96,10 +99,19 @@ def light_control(status=None, led="all"):
             }
 
         result[l] = "OK"
+        try:
+            data = response.json()
+            # Chỉ tin trạng thái của đèn vừa điều khiển: khi gửi song song, trạng thái các đèn
+            # khác trong cùng phản hồi có thể đã cũ.
+            if isinstance(data, dict) and data.get(f"led{l}") in ("ON", "OFF"):
+                state[f"led{l}"] = data[f"led{l}"]
+        except Exception:
+            pass
 
     return {
         "content": f"Đã {status} LED {led}",
-        "image": []
+        "image": [],
+        "state": state
     }
 
 

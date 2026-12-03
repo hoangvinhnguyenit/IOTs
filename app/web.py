@@ -41,6 +41,10 @@ class ChatContext:
         return self.recorder.control(led, action, self.source, self.username, self.message_id,
                                      self.llm_done_at, self.received_at)
 
+    def control_many(self, leds, action):
+        return self.recorder.control_many(leds, action, self.source, self.username, self.message_id,
+                                          self.llm_done_at, self.received_at)
+
     def rejected(self, verdict, args, message, **kwargs):
         self.recorder.rejected(self.source, self.username, verdict, args, message,
                                message_id=self.message_id, **kwargs)
@@ -225,9 +229,12 @@ def create_app(store=None, db=None):
         return redirect(url_for("permissions"))
 
     # ---------- Thiết bị ----------
-    def device_reply(result):
+    def device_reply(result, status=None):
         ok = not result["content"].startswith("Lỗi")
-        return jsonify({"message": result["content"]}), 200 if ok else 502
+        body = {"message": result["content"]}
+        if status:
+            body["status"] = status   # trạng thái mới, để trang cập nhật ngay không phải hỏi lại
+        return jsonify(body), 200 if ok else 502
 
     @app.route("/toggle_led<led>", methods=["POST"])
     @sec.feature_required("dashboard")
@@ -239,7 +246,8 @@ def create_app(store=None, db=None):
             recorder.rejected("web", username, "denied", {"status": "toggle", "led": led},
                               "Không có quyền", device_id=led)
             return jsonify({"message": "Bạn không có quyền điều khiển thiết bị này."}), 403
-        return device_reply(recorder.control(led, "toggle", "web", username))
+        result = recorder.control(led, "toggle", "web", username)
+        return device_reply(result, result.get("state"))
 
     @app.route("/control_all", methods=["POST"])
     @sec.feature_required("dashboard")
@@ -248,11 +256,12 @@ def create_app(store=None, db=None):
         leds = sec.allowed_devices(g.user)
         if not leds:
             return jsonify({"message": "Bạn không có quyền điều khiển thiết bị nào."}), 403
-        for led in leds:
-            result = recorder.control(led, action, "web", g.user["username"])
-            if result["content"].startswith("Lỗi"):
-                break
-        return device_reply(result)
+        results = recorder.control_many(leds, action, "web", g.user["username"])
+        status = {}
+        for result in results:
+            status.update(result.get("state") or {})
+        failed = next((r for r in results if r["content"].startswith("Lỗi")), None)
+        return device_reply(failed or results[-1], status)
 
     @app.route("/get_status")
     @sec.feature_required("dashboard")

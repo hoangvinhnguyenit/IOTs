@@ -59,24 +59,33 @@
 <script>
     const byId = id => document.getElementById(id);
 
+    let lastStatus = {};   // trạng thái đèn đã biết gần nhất
+    let busy = 0;          // số lệnh đang gửi
+
+    function applyStatus(data) {
+        lastStatus = { ...lastStatus, ...data };
+        let on = 0, known = 0;
+        document.querySelectorAll('.device').forEach(btn => {
+            const value = lastStatus['led' + btn.dataset.led];
+            const isOn = value === 'ON';
+            if (value === 'ON' || value === 'OFF') known++;
+            if (isOn) on++;
+            btn.classList.toggle('is-on', isOn);
+            btn.setAttribute('aria-pressed', isOn);
+            const icon = btn.querySelector('i');
+            if (icon.classList.contains('bi-lightbulb') || icon.classList.contains('bi-lightbulb-fill'))
+                icon.className = 'bi ' + (isOn ? 'bi-lightbulb-fill' : 'bi-lightbulb');
+            btn.querySelector('.state').textContent = isOn ? 'Đang bật' : value === 'OFF' ? 'Đang tắt' : 'Chưa rõ';
+        });
+        byId('on-count').textContent = known ? on : '--';
+        setCard('card-on', 'on-note', known ? (on ? 'on' : 'off') : 'none', on ? 'Đang dùng điện' : 'Tất cả đã tắt');
+    }
+
     async function updateStatus() {
+        if (busy) return;   // đang gửi lệnh: không để dữ liệu cũ đè lên màn hình
         try {
             const data = await (await apiFetch('/get_status')).json();
-            let on = 0, known = 0;
-            document.querySelectorAll('.device').forEach(btn => {
-                const value = data['led' + btn.dataset.led];
-                const isOn = value === 'ON';
-                if (value === 'ON' || value === 'OFF') known++;
-                if (isOn) on++;
-                btn.classList.toggle('is-on', isOn);
-                btn.setAttribute('aria-pressed', isOn);
-                const icon = btn.querySelector('i');
-                if (icon.classList.contains('bi-lightbulb') || icon.classList.contains('bi-lightbulb-fill'))
-                    icon.className = 'bi ' + (isOn ? 'bi-lightbulb-fill' : 'bi-lightbulb');
-                btn.querySelector('.state').textContent = isOn ? 'Đang bật' : value === 'OFF' ? 'Đang tắt' : 'Chưa rõ';
-            });
-            byId('on-count').textContent = known ? on : '--';
-            setCard('card-on', 'on-note', known ? (on ? 'on' : 'off') : 'none', on ? 'Đang dùng điện' : 'Tất cả đã tắt');
+            if (!busy) applyStatus(data);
         } catch (error) {
             console.error(error);
         }
@@ -123,17 +132,33 @@
         }
     }
 
-    async function send(url, button) {
+    // Gửi lệnh: thẻ đổi trạng thái NGAY (dự đoán), rồi dùng trạng thái máy chủ trả về.
+    // Lỗi thì trả thẻ về như cũ. Không hỏi lại /get_status nếu máy chủ đã trả trạng thái mới.
+    async function send(url, cards, guess, control) {
         byId('device-error').textContent = '';
-        button.disabled = true;
+        const before = { ...lastStatus };
+        let confirmed = false;
+        busy++;
+        cards.forEach(c => c.classList.add('pending'));
+        if (control) control.disabled = true;
+        applyStatus(guess);
         try {
             const res = await apiFetch(url, { method: 'POST' });
-            if (!res.ok) byId('device-error').textContent = (await res.json()).message;
+            const body = await res.json().catch(() => ({}));
+            if (res.ok) {
+                if (body.status && Object.keys(body.status).length) { applyStatus(body.status); confirmed = true; }
+            } else {
+                byId('device-error').textContent = body.message || 'Không gửi được lệnh.';
+                applyStatus(before);
+            }
         } catch (error) {
             byId('device-error').textContent = 'Không gửi được lệnh.';
+            applyStatus(before);
         } finally {
-            button.disabled = false;
-            updateStatus();
+            cards.forEach(c => c.classList.remove('pending'));
+            if (control) control.disabled = false;
+            busy--;
+            if (!confirmed) updateStatus();
         }
     }
 
@@ -152,9 +177,20 @@
     }
 
     document.querySelectorAll('.device').forEach(btn =>
-        btn.addEventListener('click', () => send(`/toggle_led${btn.dataset.led}`, btn)));
+        btn.addEventListener('click', () => {
+            if (btn.classList.contains('pending')) return;   // đang gửi, bỏ qua bấm trùng
+            const key = 'led' + btn.dataset.led, now = lastStatus[key];
+            const guess = now === 'ON' || now === 'OFF' ? { [key]: now === 'ON' ? 'OFF' : 'ON' } : {};
+            send(`/toggle_led${btn.dataset.led}`, [btn], guess);
+        }));
     document.querySelectorAll('[data-all]').forEach(btn =>
-        btn.addEventListener('click', () => send(`/control_all?action=${btn.dataset.all}`, btn)));
+        btn.addEventListener('click', () => {
+            const cards = [...document.querySelectorAll('.device:not(:disabled)')];
+            if (btn.disabled || cards.some(c => c.classList.contains('pending'))) return;
+            const value = btn.dataset.all === 'on' ? 'ON' : 'OFF';
+            send(`/control_all?action=${btn.dataset.all}`, cards,
+                 Object.fromEntries(cards.map(c => ['led' + c.dataset.led, value])), btn);
+        }));
 
     updateStatus();
     refreshSensor();
