@@ -21,6 +21,7 @@ FEATURES = {
     "climate": ("Nhiệt độ, độ ẩm", "climate"),
     "history": ("Lịch sử", "history"),
     "chats": ("Lịch sử chat", "chats"),
+    "schedules": ("Hẹn giờ", "schedules"),
     "devices": ("Thiết bị", "device_list"),
 }
 DEFAULT_FEATURES = ["dashboard", "assistant", "energy", "climate", "history", "chats"]

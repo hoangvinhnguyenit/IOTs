@@ -1,0 +1,158 @@
+{% extends "layout.html" %}
+{% block title %}Hẹn giờ{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <h1>Hẹn giờ bật / tắt thiết bị</h1>
+    <p>Đặt giờ bật và giờ tắt theo ngày trong tuần, hoặc hẹn một lần. Giờ theo múi giờ Việt Nam (UTC+7).</p>
+</div>
+{% include "_notice.html" %}
+
+{% if not has_secret %}
+<div class="alert alert-warning py-2" role="alert">Chưa đặt biến <code>CRON_SECRET</code> trên Vercel nên lịch chưa thể chạy. Xem hướng dẫn ở cuối trang.</div>
+{% elif not running %}
+<div class="alert alert-warning py-2" role="alert">
+    Bộ chạy hẹn giờ chưa hoạt động{% if last_run %} (lần gọi gần nhất {{ last_run.isoformat() | vn_time }}){% else %} (chưa nhận được lần gọi nào){% endif %}. Hãy tạo cron gọi <code>/cron/schedules</code> mỗi phút (xem cuối trang). Lịch sẽ không tự bật/tắt cho đến khi bộ chạy hoạt động.
+</div>
+{% else %}
+<div class="small muted mb-2"><i class="bi bi-check-circle text-success"></i> Bộ chạy hẹn giờ đang hoạt động (gọi gần nhất {{ last_run.isoformat() | vn_time }}).</div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-7">
+        <div class="panel h-100">
+            <div class="panel-title">Thêm lịch</div>
+            <form method="post" action="{{ url_for('schedule_save') }}" class="row g-3" id="sch-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="col-12">
+                    <label class="form-label" for="s-name">Tên lịch (tùy chọn)</label>
+                    <input class="form-control" id="s-name" name="name" maxlength="60" placeholder="Ví dụ: Đèn hiên buổi tối">
+                </div>
+                <div class="col-12">
+                    <div class="form-label">Thiết bị</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        {% for d in devices if d.id in allowed %}
+                        <label class="sch-chip"><input type="checkbox" name="devices" value="{{ d.id }}" {{ 'checked' if loop.first }}><span><i class="bi {{ d.icon }}"></i> {{ d.name }}</span></label>
+                        {% else %}
+                        <span class="muted small">Bạn chưa được cấp quyền thiết bị nào.</span>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" for="s-on"><i class="bi bi-brightness-high"></i> Giờ bật</label>
+                    <input class="form-control" type="time" id="s-on" name="on_time">
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" for="s-off"><i class="bi bi-moon"></i> Giờ tắt</label>
+                    <input class="form-control" type="time" id="s-off" name="off_time">
+                </div>
+                <div class="col-12 small muted">Chỉ nhập giờ bật hoặc chỉ giờ tắt cũng được. Giờ tắt nhỏ hơn giờ bật thì tắt vào ngày hôm sau (ví dụ bật 22:00, tắt 06:00).</div>
+                <div class="col-12">
+                    <div class="d-flex flex-wrap gap-3 mb-2">
+                        <label class="form-check-label"><input class="form-check-input me-1" type="radio" name="repeat" value="weekly" checked> Lặp lại hằng tuần</label>
+                        <label class="form-check-label"><input class="form-check-input me-1" type="radio" name="repeat" value="once"> Chỉ một lần</label>
+                    </div>
+                    <div id="s-weekly" class="d-flex flex-wrap gap-2">
+                        {% for n, label in days %}
+                        <label class="sch-chip day"><input type="checkbox" name="days" value="{{ n }}" checked><span>{{ label }}</span></label>
+                        {% endfor %}
+                    </div>
+                    <div id="s-once" class="d-none">
+                        <input class="form-control" style="max-width:12rem" type="date" name="run_date" value="{{ today }}" min="{{ today }}" aria-label="Ngày hẹn">
+                    </div>
+                </div>
+                <div class="col-12"><button class="btn btn-accent"><i class="bi bi-plus-lg"></i> Thêm lịch</button></div>
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="panel h-100">
+            <div class="panel-title">Hẹn nhanh</div>
+            <form method="post" action="{{ url_for('schedule_quick') }}" class="row g-3">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="col-12">
+                    <div class="form-label">Thiết bị</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        {% for d in devices if d.id in allowed %}
+                        <label class="sch-chip"><input type="checkbox" name="devices" value="{{ d.id }}" {{ 'checked' if loop.first }}><span><i class="bi {{ d.icon }}"></i> {{ d.name }}</span></label>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="col-6">
+                    <label class="form-label" for="q-action">Việc cần làm</label>
+                    <select class="form-select" id="q-action" name="action"><option value="off">Tắt</option><option value="on">Bật</option></select>
+                </div>
+                <div class="col-6">
+                    <label class="form-label" for="q-min">Sau</label>
+                    <select class="form-select" id="q-min" name="minutes">
+                        {% for m in quick %}<option value="{{ m }}" {{ 'selected' if m == 30 }}>{{ m }} phút</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="col-12"><button class="btn btn-outline-secondary"><i class="bi bi-stopwatch"></i> Hẹn</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="panel mb-3">
+    <div class="panel-title">Danh sách lịch</div>
+    {% if items %}
+    <div class="table-responsive">
+        <table class="table matrix">
+            <thead><tr><th>Tên</th><th>Thiết bị</th><th>Bật</th><th>Tắt</th><th>Lặp lại</th><th>Lần tới</th>{% if owners %}<th>Người tạo</th>{% endif %}<th class="center">Kích hoạt</th><th></th></tr></thead>
+            <tbody>
+                {% for s in items %}
+                <tr class="{{ 'sch-off' if not s.is_active }}">
+                    <td>{{ s.name }}{% if s.last_error %}<div class="small text-danger">{{ s.last_error }}</div>{% endif %}</td>
+                    <td>{% for id in s.device_ids %}{% for d in devices if d.id == id %}{{ d.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+                    <td class="mono">{{ s.on or "–" }}</td>
+                    <td class="mono">{{ s.off or "–" }}</td>
+                    <td>{{ s.when }}</td>
+                    <td>{% if not s.is_active %}<span class="muted">Đã tắt</span>{% elif s.next %}{{ s.next }}{% else %}<span class="muted">Đã chạy xong</span>{% endif %}</td>
+                    {% if owners %}<td>{{ s.created_by or "–" }}</td>{% endif %}
+                    <td class="center">
+                        <form method="post" action="{{ url_for('schedule_update', schedule_id=s.id) }}" class="m-0">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="active" value="{{ 0 if s.is_active else 1 }}">
+                            <button class="btn btn-sm {{ 'btn-accent' if s.is_active else 'btn-outline-secondary' }}" title="{{ 'Tạm dừng' if s.is_active else 'Kích hoạt lại' }}" aria-label="{{ 'Tạm dừng' if s.is_active else 'Kích hoạt lại' }}"><i class="bi {{ 'bi-pause-fill' if s.is_active else 'bi-play-fill' }}"></i></button>
+                        </form>
+                    </td>
+                    <td>
+                        <form method="post" action="{{ url_for('schedule_update', schedule_id=s.id) }}" class="m-0" onsubmit="return confirm('Xóa lịch này?')">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="delete">
+                            <button class="btn btn-sm btn-outline-danger" title="Xóa" aria-label="Xóa"><i class="bi bi-trash"></i></button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="muted mb-0">Chưa có lịch nào.</p>
+    {% endif %}
+</div>
+
+<div class="panel">
+    <div class="panel-title">Cách bộ chạy hoạt động</div>
+    <p class="small mb-2">Vercel không chạy nền, nên cần một dịch vụ cron miễn phí gọi địa chỉ dưới đây <strong>mỗi phút</strong>:</p>
+    <ol class="small mb-2">
+        <li>Trên Vercel, đặt biến môi trường <code>CRON_SECRET</code> là một chuỗi ngẫu nhiên dài, rồi Redeploy.</li>
+        <li>Tạo tài khoản ở <strong>cron-job.org</strong>, tạo cron: URL <code>{{ request.host_url }}cron/schedules</code>, lặp mỗi 1 phút.</li>
+        <li>Trong phần Advanced của cron, thêm header <code>Authorization</code> = <code>Bearer &lt;giá trị CRON_SECRET&gt;</code>.</li>
+    </ol>
+    <p class="small muted mb-0">Nếu cron trễ, lịch vẫn chạy trong vòng 10 phút sau giờ hẹn. Mỗi lần chạy được ghi vào trang Lịch sử với nguồn "Tự động".</p>
+</div>
+
+<script>
+(function () {
+    const weekly = document.getElementById('s-weekly'), once = document.getElementById('s-once');
+    document.querySelectorAll('#sch-form input[name=repeat]').forEach(r => r.addEventListener('change', () => {
+        const isOnce = document.querySelector('#sch-form input[name=repeat]:checked').value === 'once';
+        weekly.classList.toggle('d-none', isOnce);
+        once.classList.toggle('d-none', !isOnce);
+    }));
+})();
+</script>
+{% endblock %}

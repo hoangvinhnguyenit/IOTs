@@ -18,6 +18,7 @@ from .db import create_db
 from .devices import device_ids, list_devices
 from .pages import register_pages
 from .records import Recorder, now
+from .schedules import register_schedules
 from .services.call_esp8266 import get_sensor_data, get_status
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -322,4 +323,5 @@ def create_app(store=None, db=None):
 
     register_pages(app, store)
     register_climate(app)
+    register_schedules(app, recorder, store)
     return app

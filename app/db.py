@@ -38,8 +38,11 @@ class Database:
         return self._request("POST", table, json=row,
                              headers={"Prefer": "return=representation"}).json()
 
-    def update(self, table, params, values):
-        self._request("PATCH", table, params=params, json=values)
+    def update(self, table, params, values, returning=False):
+        """Sửa các dòng khớp params. returning=True: trả về các dòng đã sửa (để biết có sửa được không)."""
+        headers = {"Prefer": "return=representation"} if returning else None
+        res = self._request("PATCH", table, params=params, json=values, headers=headers)
+        return res.json() if returning else None
 
     def delete(self, table, params):
         """Xóa các dòng khớp params và trả về số dòng đã xóa. Bắt buộc có điều kiện lọc."""

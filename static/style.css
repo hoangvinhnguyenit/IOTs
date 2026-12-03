@@ -534,3 +534,14 @@ form.show-send-btn .more-options-icon {
     border: 3px solid transparent; border-top-color: var(--accent); animation: orb-spin .8s linear infinite; }
 @keyframes orb-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .device.pending .orb::after { animation-duration: 2s; } }
+
+/* ---------- Hẹn giờ ---------- */
+.sch-chip { margin: 0; cursor: pointer; }
+.sch-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.sch-chip span { display: inline-flex; align-items: center; gap: .35rem; border: 1px solid var(--line); border-radius: 999px;
+    padding: .3rem .8rem; font-size: .88rem; background: var(--panel); user-select: none; transition: background .15s, border-color .15s, color .15s; }
+.sch-chip.day span { min-width: 2.6rem; justify-content: center; padding: .3rem .5rem; }
+.sch-chip input:checked + span { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.sch-chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.matrix tr.sch-off td { opacity: .55; }
+.matrix tr.sch-off td:last-child, .matrix tr.sch-off td:nth-last-child(2) { opacity: 1; }
