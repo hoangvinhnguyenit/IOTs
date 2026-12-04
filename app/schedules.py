@@ -1,21 +1,17 @@
 """Hẹn giờ bật/tắt thiết bị.
 
-Lịch lưu ở bảng `schedules`. Vercel không có tiến trình chạy nền, nên một dịch vụ cron
-bên ngoài gọi GET /cron/schedules mỗi phút (kèm CRON_SECRET); mỗi lần gọi chạy các mốc đã đến hạn.
-Mỗi mốc chỉ chạy một lần: "giành" mốc bằng một lệnh UPDATE có điều kiện trước khi điều khiển."""
-import hmac
-import logging
-import os
+Web chỉ lưu lịch vào bảng `schedules`. ESP32 tự lấy lịch (hàm Supabase esp_schedules, mỗi phút),
+tự bật/tắt đúng giờ Việt Nam và báo lại từng lần bật/tắt (esp_event) để vào nhật ký và thống kê điện.
+Vì vậy không cần dịch vụ cron bên ngoài và lịch vẫn chạy khi web/tunnel gián đoạn."""
 import re
 from datetime import date, datetime, time, timedelta, timezone
 
-from flask import abort, flash, g, jsonify, redirect, render_template, request, url_for
+from flask import abort, flash, g, redirect, render_template, request, url_for
 
 from .auth import security as sec
 
 VN = timezone(timedelta(hours=7))
-GRACE = timedelta(minutes=10)      # trễ tối đa vẫn còn chạy (cron chậm, ESP tạm mất kết nối)
-ALIVE = timedelta(minutes=3)       # quá thời gian này chưa có lần gọi cron thì cảnh báo
+ALIVE = timedelta(minutes=3)       # ESP32 lấy lịch mỗi phút; quá thời gian này thì cảnh báo
 MAX_PER_USER = 30
 DAY_NAMES = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
 WEEKDAYS = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"]
@@ -56,17 +52,6 @@ def parse_stamp(value):
     return datetime.fromisoformat(value.replace("Z", "+00:00")) if value else None
 
 
-def due_events(schedule, now):
-    """Mốc đã đến hạn (trong GRACE) và chưa chạy."""
-    due = []
-    for offset in (0, -1):   # lịch bắt đầu hôm nay, hoặc hôm qua (tắt qua đêm)
-        for moment, action in day_events(schedule, now.date() + timedelta(days=offset)):
-            last = parse_stamp(schedule.get(f"last_{action}_at"))
-            if moment <= now < moment + GRACE and (last is None or last < moment):
-                due.append((moment, action))
-    return sorted(due)
-
-
 def next_event(schedule, now, days_ahead=8):
     """Mốc kế tiếp sau `now`, để hiện trên trang."""
     if not schedule.get("is_active"):
@@ -77,20 +62,6 @@ def next_event(schedule, now, days_ahead=8):
             if moment > now:
                 found.append((moment, action))
     return min(found) if found else None
-
-
-def finished(schedule, now):
-    """Lịch một lần đã chạy hết các mốc (hoặc đã quá hạn) thì tự tắt."""
-    if not schedule.get("run_date"):
-        return False
-    events = day_events(schedule, date.fromisoformat(schedule["run_date"]))
-    if not events:
-        return True
-    for moment, action in events:
-        last = parse_stamp(schedule.get(f"last_{action}_at"))
-        if not (last and last >= moment) and now < moment + GRACE:
-            return False   # mốc này chưa chạy và chưa quá hạn
-    return True
 
 
 # ---------- Giao diện + chạy lịch ----------
@@ -135,14 +106,14 @@ def register_schedules(app, recorder, store):
             try:
                 rows = db.select("schedules", mine({"select": "*", "order": "id.desc"}))
                 items = [describe(r, now) for r in rows]
-                state = (db.select("scheduler_state", {"select": "*", "id": "eq.1"}) or [None])[0]
+                state = (db.select("scheduler_state", {"select": "last_run_at", "id": "eq.1"}) or [None])[0]
             except Exception:
                 app.logger.exception("Không đọc được lịch hẹn giờ")
                 problem = "Không đọc được lịch. Hãy chạy supabase/005_schedules.sql trong Supabase."
         last = parse_stamp(state["last_run_at"]) if state else None
         running = bool(last and now - last <= ALIVE)
         return render_template("schedules.html", problem=problem, items=items, now=now,
-                               running=running, last_run=last, has_secret=bool(os.getenv("CRON_SECRET")),
+                               running=running, last_run=last,
                                days=list(enumerate(DAY_NAMES, 1)), quick=QUICK_MINUTES,
                                owners=g.user["role"] == "admin", today=now.date().isoformat())
 
@@ -211,7 +182,7 @@ def register_schedules(app, recorder, store):
         elif minutes not in QUICK_MINUTES:
             flash("Thời gian hẹn nhanh không hợp lệ.", "error")
         else:
-            # Làm tròn lên phút kế tiếp để mốc không nằm trong quá khứ khi cron chạy
+            # Làm tròn xuống phút; ESP32 lấy lịch mỗi phút nên nhỏ nhất là 5 phút
             target = (datetime.now(VN) + timedelta(minutes=minutes)).replace(second=0, microsecond=0)
             if target <= datetime.now(VN):
                 target += timedelta(minutes=1)
@@ -239,8 +210,7 @@ def register_schedules(app, recorder, store):
             else:
                 active = request.form.get("active") == "1"
                 values = {"is_active": active}
-                if active:   # bật lại: các mốc đã qua quá thời gian chờ sẽ không chạy bù
-                    values["last_error"] = None
+                if active:   # bật lại lịch một lần đã quá ngày thì không có ý nghĩa
                     row = (db.select("schedules", {**params, "select": "run_date"}) or [None])[0]
                     if row and row["run_date"] and date.fromisoformat(row["run_date"]) < datetime.now(VN).date():
                         flash("Lịch một lần này đã quá ngày, hãy tạo lịch mới.", "error")
@@ -250,78 +220,3 @@ def register_schedules(app, recorder, store):
             app.logger.exception("Không cập nhật được lịch")
             flash("Không cập nhật được lịch.", "error")
         return redirect(url_for("schedules"))
-
-    # ---------- Bộ chạy (gọi từ cron bên ngoài) ----------
-    def authorized():
-        secret = os.getenv("CRON_SECRET", "")
-        if not secret:
-            return None
-        sent = request.headers.get("Authorization", "")
-        sent = sent[7:] if sent.startswith("Bearer ") else (request.headers.get("X-Cron-Secret") or
-                                                           request.args.get("key", ""))
-        return hmac.compare_digest(sent.encode(), secret.encode())
-
-    def claim(db, schedule, action, moment):
-        """Giành mốc: chỉ một lần gọi cron cùng lúc được chạy. Trả về giá trị cũ để hoàn lại khi lỗi."""
-        field = f"last_{action}_at"
-        stamp = moment.astimezone(timezone.utc).isoformat()
-        rows = db.update("schedules", {
-            "id": f"eq.{schedule['id']}",
-            "or": f"({field}.is.null,{field}.lt.{stamp})"}, {field: stamp}, returning=True)
-        return bool(rows)
-
-    def run_event(db, schedule, action, moment):
-        """Chạy một mốc. Trả về (thành công, thông báo lỗi)."""
-        owner = store.get(schedule["created_by"]) if schedule.get("created_by") else None
-        if not owner or not owner.get("active") or "schedules" not in sec.allowed_features(owner):
-            return True, "Chủ lịch không còn quyền hẹn giờ"   # không thử lại
-        leds = [d for d in schedule["device_ids"] if d in sec.allowed_devices(owner)]
-        if not leds:
-            recorder.rejected("automation", owner["username"], "denied",
-                              {"status": action, "schedule_id": schedule["id"]},
-                              "Chủ lịch không còn quyền với thiết bị trong lịch")
-            return True, "Chủ lịch không còn quyền với thiết bị trong lịch"
-        results = recorder.control_many(leds, action, "automation", owner["username"])
-        errors = [r["content"] for r in results if r["content"].startswith("Lỗi")]
-        return not errors, "; ".join(errors)[:300] or None
-
-    @app.route("/cron/schedules")
-    def cron_schedules():
-        ok = authorized()
-        if ok is None:
-            return jsonify({"message": "Chưa đặt CRON_SECRET nên hẹn giờ chưa được bật."}), 503
-        if not ok:
-            return jsonify({"message": "Sai khóa."}), 401
-        db = database()
-        if not db:
-            return jsonify({"message": "Chưa kết nối Supabase."}), 503
-        now = datetime.now(VN)
-        ran, failed = [], []
-        try:
-            rows = db.select("schedules", {"select": "*", "is_active": "is.true"})
-            for schedule in rows:
-                for moment, action in due_events(schedule, now):
-                    previous = schedule.get(f"last_{action}_at")
-                    if not claim(db, schedule, action, moment):
-                        continue
-                    success, error = run_event(db, schedule, action, moment)
-                    if success:
-                        db.update("schedules", {"id": f"eq.{schedule['id']}"}, {"last_error": error})
-                        ran.append(f"{schedule['id']}:{action}")
-                    else:   # hoàn lại để phút sau thử lại, đến hết GRACE
-                        db.update("schedules", {"id": f"eq.{schedule['id']}"},
-                                  {f"last_{action}_at": previous, "last_error": error})
-                        failed.append(f"{schedule['id']}:{action}")
-                    schedule[f"last_{action}_at"] = moment.isoformat() if success else previous
-                if finished(schedule, now):
-                    db.update("schedules", {"id": f"eq.{schedule['id']}"}, {"is_active": False})
-            db.update("scheduler_state", {"id": "eq.1"},
-                      {"last_run_at": datetime.now(timezone.utc).isoformat(), "last_error": None})
-        except Exception as error:
-            app.logger.exception("Lỗi chạy hẹn giờ")
-            try:
-                db.update("scheduler_state", {"id": "eq.1"}, {"last_error": str(error)[:300]})
-            except Exception:
-                pass
-            return jsonify({"message": "Lỗi khi chạy hẹn giờ."}), 500
-        return jsonify({"ran": ran, "failed": failed, "time": now.isoformat()})

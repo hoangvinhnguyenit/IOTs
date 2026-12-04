@@ -8,14 +8,12 @@
 </div>
 {% include "_notice.html" %}
 
-{% if not has_secret %}
-<div class="alert alert-warning py-2" role="alert">Chưa đặt biến <code>CRON_SECRET</code> trên Vercel nên lịch chưa thể chạy. Xem hướng dẫn ở cuối trang.</div>
-{% elif not running %}
-<div class="alert alert-warning py-2" role="alert">
-    Bộ chạy hẹn giờ chưa hoạt động{% if last_run %} (lần gọi gần nhất {{ last_run.isoformat() | vn_time }}){% else %} (chưa nhận được lần gọi nào){% endif %}. Hãy tạo cron gọi <code>/cron/schedules</code> mỗi phút (xem cuối trang). Lịch sẽ không tự bật/tắt cho đến khi bộ chạy hoạt động.
-</div>
+{% if running %}
+<div class="small muted mb-2"><i class="bi bi-check-circle text-success"></i> ESP32 đã đồng bộ lịch lúc {{ last_run.isoformat() | vn_time }}. Lịch mới có hiệu lực trong vòng 1 phút.</div>
 {% else %}
-<div class="small muted mb-2"><i class="bi bi-check-circle text-success"></i> Bộ chạy hẹn giờ đang hoạt động (gọi gần nhất {{ last_run.isoformat() | vn_time }}).</div>
+<div class="alert alert-warning py-2" role="alert">
+    ESP32 chưa đồng bộ lịch{% if last_run %} (lần gần nhất {{ last_run.isoformat() | vn_time }}){% endif %}. Hãy kiểm tra ESP32 đã bật, có WiFi và đã nạp <code>main.py</code> mới. Lịch sẽ không tự bật/tắt cho đến khi ESP32 đồng bộ.
+</div>
 {% endif %}
 
 <div class="row g-3 mb-3">
@@ -103,7 +101,7 @@
             <tbody>
                 {% for s in items %}
                 <tr class="{{ 'sch-off' if not s.is_active }}">
-                    <td>{{ s.name }}{% if s.last_error %}<div class="small text-danger">{{ s.last_error }}</div>{% endif %}</td>
+                    <td>{{ s.name }}</td>
                     <td>{% for id in s.device_ids %}{% for d in devices if d.id == id %}{{ d.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% if not loop.last %}, {% endif %}{% endfor %}</td>
                     <td class="mono">{{ s.on or "–" }}</td>
                     <td class="mono">{{ s.off or "–" }}</td>
@@ -134,16 +132,7 @@
     {% endif %}
 </div>
 
-<div class="panel">
-    <div class="panel-title">Cách bộ chạy hoạt động</div>
-    <p class="small mb-2">Vercel không chạy nền, nên cần một dịch vụ cron miễn phí gọi địa chỉ dưới đây <strong>mỗi phút</strong>:</p>
-    <ol class="small mb-2">
-        <li>Trên Vercel, đặt biến môi trường <code>CRON_SECRET</code> là một chuỗi ngẫu nhiên dài, rồi Redeploy.</li>
-        <li>Tạo tài khoản ở <strong>cron-job.org</strong>, tạo cron: URL <code>{{ request.host_url }}cron/schedules</code>, lặp mỗi 1 phút.</li>
-        <li>Trong phần Advanced của cron, thêm header <code>Authorization</code> = <code>Bearer &lt;giá trị CRON_SECRET&gt;</code>.</li>
-    </ol>
-    <p class="small muted mb-0">Nếu cron trễ, lịch vẫn chạy trong vòng 10 phút sau giờ hẹn. Mỗi lần chạy được ghi vào trang Lịch sử với nguồn "Tự động".</p>
-</div>
+<p class="small muted">ESP32 tự chạy lịch theo giờ Việt Nam, kể cả khi web hoặc đường truyền tạm gián đoạn (lịch được lưu trong ESP32). Mỗi lần bật/tắt được ghi vào trang Lịch sử với nguồn "Tự động" và tính vào thống kê điện. Nếu ESP32 mất điện vào đúng giờ hẹn thì lần hẹn đó bỏ qua.</p>
 
 <script>
 (function () {
