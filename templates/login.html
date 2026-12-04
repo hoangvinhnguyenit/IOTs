@@ -2,6 +2,7 @@
 {% block title %}Đăng nhập{% endblock %}
 {% block content %}
 <div class="login-box panel">
+    <img class="login-logo" src="{{ url_for('static', filename='images/logo-main.png') }}" alt="Logo" width="96" height="78">
     <h1 class="h4 fw-bold">Đăng nhập</h1>
     <p class="muted small">Hệ thống nhà thông minh tích hợp trợ lý AI</p>
     {% if error %}<div class="alert alert-danger py-2">{{ error }}</div>{% endif %}
