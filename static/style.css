@@ -405,7 +405,7 @@ form.show-send-btn .more-options-icon {
 
 /* ==================== MENU THU GỌN TRÊN ĐIỆN THOẠI ==================== */
 .site-header .menu-btn { display: none; font-size: 1.15rem; line-height: 1; padding: .3rem .55rem; }
-@media (max-width: 767.98px) {
+@media (max-width: 991.98px) {
     .site-header .menu-btn { display: inline-block; }
     .site-header .tabs { display: none; }
     .site-header .tabs.open { display: flex; flex-direction: column; flex-wrap: nowrap; gap: .15rem; }
@@ -550,3 +550,14 @@ form.show-send-btn .more-options-icon {
 .brand-logo { height: 3.3rem; width: auto; flex: none; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .25)); }
 .brand-logo.sm { height: 2rem; vertical-align: middle; margin-right: .4rem; }
 .login-logo { display: block; height: 5rem; width: auto; margin: 0 auto .5rem; }
+
+/* ==================== MENU LUÔN MỘT DÒNG (kể cả khi zoom) ==================== */
+@media (min-width: 992px) {
+    .site-header .tabs { flex-wrap: nowrap; justify-content: space-between; gap: .15rem; overflow-x: auto; scrollbar-width: none; }
+    .site-header .tabs::-webkit-scrollbar { display: none; }
+    .site-header .tabs a { white-space: nowrap; flex: 0 0 auto; font-size: clamp(.8rem, .95vw, .92rem); padding: .45rem clamp(.5rem, .75vw, .8rem); }
+    .site-header .tabs a i { display: none; }          /* khung hẹp: bỏ biểu tượng cho vừa một dòng */
+}
+@media (min-width: 1400px) {
+    .site-header .tabs a i { display: inline-block; }  /* đủ rộng: hiện lại biểu tượng */
+}
